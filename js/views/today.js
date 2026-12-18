@@ -26,7 +26,7 @@ import { READINESS_LEVEL_LABELS, WORKLOAD_ZONE_LABELS } from "./data.js";
 import { formatHoursFr } from "./data-viz.js";
 import { SESSION_TYPES } from "../session-types.js";
 import { renderTodayDataCheck } from "../today-data-check.js";
-import { stiffnessSectionHTML, wireStiffness, readStiffness, stiffnessText } from "../stiffness.js";
+import { stiffnessSectionHTML, wireStiffness, readStiffness, stiffnessText, courbaturesScore } from "../stiffness.js";
 
 const ALERT_CATEGORY_LABELS = { blessure: "blessure / douleur", sommeil: "sommeil", poids: "poids", charge: "charge", prepa_physique: "préparation physique" };
 
@@ -56,12 +56,45 @@ const WELLNESS_DIMENSIONS = [
   { key: "motivation", label: "Motivation", low: "Aucune envie", high: "Très motivé" },
 ];
 
-const MOBILITY_DONE_OPTIONS = [
-  { id: "fait", label: "Fait" },
-  { id: "partiel", label: "Partiel" },
-  { id: "non", label: "Non" },
+// Routine du matin (ADR-0126) : McGill Big 3 et/ou étirements, plusieurs choix
+// possibles ; "Rien" est exclusif. Les anciennes entrées n'ont que `done`
+// (fait/partiel/non), toujours lues.
+const ROUTINE_OPTIONS = [
+  { id: "mcgill", label: "McGill" },
+  { id: "etirements", label: "Étirements" },
 ];
-const MOBILITY_DONE_LABELS = Object.fromEntries(MOBILITY_DONE_OPTIONS.map((o) => [o.id, o.label]));
+const MOBILITY_DONE_LABELS = { fait: "Fait", partiel: "Partiel", non: "Rien" };
+
+function routineText(m) {
+  if (!m) return "";
+  if (Array.isArray(m.routine) && m.routine.length) {
+    return m.routine.map((id) => (ROUTINE_OPTIONS.find((o) => o.id === id) || { label: id }).label).join(" + ");
+  }
+  return m.done ? (MOBILITY_DONE_LABELS[m.done] || m.done) : "";
+}
+
+/** "McGill (bas du dos gênante)" — routine et raideurs d'une entrée, ou "". */
+function mobilityText(m) {
+  const routine = routineText(m);
+  const stiff = stiffnessText(m);
+  if (!routine && !stiff) return "";
+  return `${routine || "—"}${stiff ? ` (${stiff})` : ""}`;
+}
+
+// Bien-être dérivé (ADR-0126) : l'énergie vient de l'arrivée, les courbatures
+// de la zone « jambes », stress et motivation valent 5 sauf signalement.
+// Même forme `{energie, stress, courbatures, motivation}` qu'avant : la forme
+// du jour (readiness) et les tendances n'ont pas changé.
+const ARRIVAL_ENERGY = { energique: 5, ok: 4, difficile: 2, "vraiment_fatigué": 1 };
+function deriveWellness(arrivalId, zones, stressHigh, lowMotivation) {
+  return {
+    energie: ARRIVAL_ENERGY[arrivalId] ?? 4,
+    stress: stressHigh ? 2 : 5,
+    courbatures: courbaturesScore(zones),
+    motivation: lowMotivation ? 2 : 5,
+    derived: true,
+  };
+}
 
 /** Même formule que `coach.progression.wellness_history` côté Python
  * (1-5 chacune, polarité "5 = très bien" partagée par les 4 curseurs) —
@@ -76,13 +109,12 @@ function checkinSummaryHTML(wellness, mobility, arrivalState) {
   const parts = [];
   if (arrivalState) {
     const opt = ARRIVAL_STATE_OPTIONS.find((o) => o.id === arrivalState.state);
-    parts.push(`Arrivée : ${opt ? opt.emoji : ""} ${arrivalState.label || ARRIVAL_STATE_LABELS[arrivalState.state] || arrivalState.state}`);
+    parts.push(`Arrivée : ${opt ? opt.emoji : ""} ${arrivalState.label || ARRIVAL_STATE_LABELS[arrivalState.state] || arrivalState.state}${lateLabel(arrivalState)}`);
   }
   if (wellness) parts.push(`Bien-être : ${wellness.score}/100`);
   if (mobility) {
-    const doneLabel = MOBILITY_DONE_LABELS[mobility.done] || mobility.done;
-    const stiff = stiffnessText(mobility);
-    parts.push(`Étirements : ${doneLabel}${stiff ? ` (${stiff})` : ""}`);
+    const text = mobilityText(mobility);
+    if (text) parts.push(`Routine : ${text}`);
   }
   return `
     <div class="checkin-summary">
@@ -94,47 +126,44 @@ function checkinSummaryHTML(wellness, mobility, arrivalState) {
     </div>`;
 }
 
-function wellnessChipsRowHTML(dim, value) {
-  const chips = [1, 2, 3, 4, 5]
-    .map((n) => `<button type="button" class="suggestion-chip${value === n ? " active" : ""}" data-wellness="${dim.key}" data-value="${n}">${n}</button>`)
-    .join("");
-  return `
-    <div class="checkin-wellness-row">
-      <p class="small checkin-wellness-label">${dim.label}</p>
-      <div class="suggestion-chips">${chips}</div>
-      <p class="muted small checkin-wellness-anchors"><span>${dim.low}</span><span>${dim.high}</span></p>
-    </div>`;
+/** Heure de saisie quand le check-in est fait l'après-midi ou le soir : il
+ * décrit alors la journée, pas le réveil (le coach le lit ainsi). */
+function lateLabel(arrival) {
+  const m = arrival && arrival.logged_at ? /T(\d{2}):/.exec(arrival.logged_at) : null;
+  return m && Number(m[1]) >= 14 ? ` (saisi à ${Number(m[1])} h)` : "";
 }
 
 function checkinFormHTML(wellness, mobility, arrivalState, hidden) {
-  // Tuiles d'arrivée (docs/adr/0072) : un tap suffit pour commencer ; le
-  // reste du check-in (étirements, bien-être, note) se déplie ensuite.
+  // Tuiles d'arrivée (docs/adr/0072) : un tap suffit et il est enregistré
+  // aussitôt (ADR-0126) ; routine, zones qui tirent et note sont facultatives.
   const arrivalChips = ARRIVAL_STATE_OPTIONS
     .map((o) => `<button type="button" class="arrival-tile${arrivalState && arrivalState.state === o.id ? " active" : ""}" data-arrival-state="${o.id}"><span class="arrival-dot" aria-hidden="true"></span><span>${o.label}</span></button>`)
     .join("");
   const showMore = !!(arrivalState || wellness || mobility);
-  const mobilityChips = MOBILITY_DONE_OPTIONS
-    .map((o) => `<button type="button" class="suggestion-chip${mobility && mobility.done === o.id ? " active" : ""}" data-mobility-done="${o.id}">${o.label}</button>`)
-    .join("");
-  const wellnessRows = WELLNESS_DIMENSIONS.map((dim) => wellnessChipsRowHTML(dim, wellness ? wellness[dim.key] : null)).join("");
+  const routine = mobility && Array.isArray(mobility.routine) ? mobility.routine : [];
+  const routineChips = ROUTINE_OPTIONS
+    .map((o) => `<button type="button" class="suggestion-chip${routine.includes(o.id) ? " active" : ""}" data-routine="${o.id}">${o.label}</button>`)
+    .join("")
+    + `<button type="button" class="suggestion-chip${mobility && mobility.done === "non" ? " active" : ""}" data-routine="rien">Rien</button>`;
+  const flag = (key, label, on) => `<button type="button" class="suggestion-chip${on ? " active" : ""}" data-flag="${key}">${label}</button>`;
   return `
     <div class="checkin-form"${hidden ? " hidden" : ""}>
       <p class="checkin-question">Comment tu arrives ce matin ?</p>
       <div class="arrival-tiles">${arrivalChips}</div>
-      <p class="muted small checkin-more-hint"${showMore ? " hidden" : ""}>Un tap pour commencer. Étirements, bien-être et note suivent.</p>
+      <p class="muted small checkin-more-hint"${showMore ? " hidden" : ""}>Un tap suffit : c'est enregistré. Le reste est facultatif.</p>
       <div class="checkin-more"${showMore ? "" : " hidden"}>
-      <p class="small checkin-section-title" style="margin-top:14px">Étirements du matin</p>
-      <div class="suggestion-chips">${mobilityChips}</div>
+      <p class="small checkin-section-title" style="margin-top:14px">Routine du matin</p>
+      <div class="suggestion-chips checkin-routine">${routineChips}</div>
       ${stiffnessSectionHTML(mobility)}
-      <p class="small checkin-section-title" style="margin-top:14px">Bien-être du jour</p>
-      ${wellnessRows}
+      <p class="small checkin-section-title" style="margin-top:14px">Autre chose à signaler ?</p>
+      <div class="suggestion-chips">${flag("stress", "Stress élevé", wellness && wellness.stress != null && wellness.stress <= 2)}${flag("motivation", "Peu motivé", wellness && wellness.motivation != null && wellness.motivation <= 2)}</div>
       <div class="compose-row" style="margin-top:10px">
         <textarea id="checkin-note" rows="2" placeholder="Note libre (optionnel)">${mobility && mobility.note ? escapeHtmlText(mobility.note) : ""}</textarea>
         <button type="button" class="mic-button" id="checkin-mic" title="Dicter" aria-label="Dicter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       </div>
       <p class="voice-hint" id="checkin-voice-hint" hidden></p>
       <p class="live-caption" id="checkin-live-caption" hidden></p>
-      <button type="button" class="primary-button" id="checkin-save" style="margin-top:12px">Enregistrer</button>
+      <button type="button" class="primary-button" id="checkin-save" style="margin-top:12px">Enregistrer les détails</button>
       <p class="muted small" id="checkin-status"></p>
       </div>
     </div>`;
@@ -241,9 +270,8 @@ function checkinHistoryHTML(entries) {
       }
       if (e.wellness) parts.push(`bien-être ${e.wellness.score}/100`);
       if (e.mobility) {
-        const doneLabel = MOBILITY_DONE_LABELS[e.mobility.done] || e.mobility.done;
-        const stiff = stiffnessText(e.mobility);
-        parts.push(`étirements ${escapeHtmlText(String(doneLabel))}${stiff ? ` (${escapeHtmlText(stiff)})` : ""}`);
+        const text = mobilityText(e.mobility);
+        if (text) parts.push(`routine ${escapeHtmlText(text)}`);
       }
       return `<li>${sev}<strong>${label}</strong> — ${parts.join(" · ") || "—"}</li>`;
     })
@@ -318,7 +346,7 @@ registerQueuedOp("checkin", async ({ date, arrivalState, wellness, mobility }) =
     const base = current || { date };
     base.arrival_state = arrivalState;
     base.wellness = wellness;
-    base.mobility = mobility;
+    if (mobility) base.mobility = mobility;
     return base;
   });
   return { healthSynced };
@@ -339,82 +367,97 @@ function wireCheckinForm(card) {
         const hint = card.querySelector(".checkin-more-hint");
         if (hint) hint.hidden = true;
       }
+      persistCheckin(card, { collapse: false });
     });
   });
 
   wireStiffness(card);
 
-  card.querySelectorAll("[data-mobility-done]").forEach((chip) => {
+  card.querySelectorAll("[data-routine]").forEach((chip) => {
     chip.addEventListener("click", () => {
-      card.querySelectorAll("[data-mobility-done]").forEach((c) => c.classList.toggle("active", c === chip));
+      const rien = chip.dataset.routine === "rien";
+      const wasActive = chip.classList.contains("active");
+      // "Rien" exclut McGill/Étirements et réciproquement.
+      card.querySelectorAll("[data-routine]").forEach((c) => {
+        if (rien || c.dataset.routine === "rien") c.classList.remove("active");
+      });
+      chip.classList.toggle("active", !wasActive);
     });
   });
 
-  card.querySelectorAll("[data-wellness]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const dim = chip.dataset.wellness;
-      card.querySelectorAll(`[data-wellness="${dim}"]`).forEach((c) => c.classList.toggle("active", c === chip));
-    });
+  card.querySelectorAll("[data-flag]").forEach((chip) => {
+    chip.addEventListener("click", () => chip.classList.toggle("active"));
   });
 
   wireCheckinEditButton(card);
 
-  card.querySelector("#checkin-save").addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    const statusEl = card.querySelector("#checkin-status");
-    const arrivalChip = card.querySelector("[data-arrival-state].active");
-    const mobilityDoneChip = card.querySelector("[data-mobility-done].active");
-    const noteEl = card.querySelector("#checkin-note");
-    const wellness = {};
-    for (const dim of WELLNESS_DIMENSIONS) {
-      const chip = card.querySelector(`[data-wellness="${dim.key}"].active`);
-      if (chip) wellness[dim.key] = Number(chip.dataset.value);
-    }
-    if (!arrivalChip) { statusEl.textContent = "Indique comment tu arrives ce matin."; return; }
-    if (!mobilityDoneChip) { statusEl.textContent = "Indique si tu as fait tes étirements."; return; }
-    if (Object.keys(wellness).length < WELLNESS_DIMENSIONS.length) { statusEl.textContent = "Complète les 4 curseurs de bien-être."; return; }
+  card.querySelector("#checkin-save").addEventListener("click", () => persistCheckin(card, { collapse: true }));
+}
 
-    const date = todayISO();
-    const arrivalState = {
-      state: arrivalChip.dataset.arrivalState,
-      label: ARRIVAL_STATE_LABELS[arrivalChip.dataset.arrivalState] || null,
-    };
-    const mobility = {
-      done: mobilityDoneChip.dataset.mobilityDone,
-      stiffness: null,
-      ...readStiffness(card),
-      note: noteEl.value.trim() || null,
-    };
+/** Lit le formulaire. `null` tant qu'aucune arrivée n'est choisie. Le bloc
+ * `mobility` n'existe que si quelque chose a été saisi (routine, zones, note) :
+ * un simple tap d'arrivée n'écrit ni n'efface la routine. */
+function collectCheckin(card) {
+  const arrivalChip = card.querySelector("[data-arrival-state].active");
+  if (!arrivalChip) return null;
+  const id = arrivalChip.dataset.arrivalState;
+  const arrivalState = { state: id, label: ARRIVAL_STATE_LABELS[id] || null, logged_at: localISOWithOffset() };
+  const stiff = readStiffness(card);
+  const routine = [...card.querySelectorAll("[data-routine].active")].map((c) => c.dataset.routine);
+  const rien = routine.includes("rien");
+  const picked = routine.filter((r) => r !== "rien");
+  const note = card.querySelector("#checkin-note").value.trim() || null;
+  const flagOn = (k) => card.querySelector(`[data-flag="${k}"].active`) != null;
+  const wellness = deriveWellness(id, stiff.stiff_zones, flagOn("stress"), flagOn("motivation"));
+  const touched = picked.length || rien || Object.keys(stiff.stiff_zones).length || note;
+  const mobility = touched
+    ? { done: picked.length ? "fait" : rien ? "non" : null, routine: picked, stiffness: null, ...stiff, note }
+    : null;
+  return { arrivalState, wellness, mobility };
+}
 
-    btn.disabled = true;
-    statusEl.textContent = "Enregistrement…";
-    let healthSynced = false;
-    try {
-      const outcome = await runQueued("checkin", { date, arrivalState, wellness, mobility }, { key: `checkin:${date}`, label: "Check-in du matin" });
-      healthSynced = !!(outcome.result && outcome.result.healthSynced);
-      // Patch local plutôt qu'un re-fetch de data/app/summary.json (pas
-      // encore régénéré à ce stade, seul le prochain digest le fera) —
-      // même motif que le composer de performance match (calendar.js).
-      if (!outcome.queued) statusEl.textContent = "";
-      const wellnessWithScore = { ...wellness, score: wellnessScore(wellness) };
-      card.querySelector(".checkin-summary-slot").innerHTML = checkinSummaryHTML(wellnessWithScore, mobility, arrivalState);
+/** Écrit le check-in. Appelé à chaque tap d'arrivée (enregistrement immédiat,
+ * formulaire laissé ouvert) et par « Enregistrer les détails » (replie le
+ * formulaire sur le résumé). */
+async function persistCheckin(card, { collapse }) {
+  const statusEl = card.querySelector("#checkin-status");
+  const btn = card.querySelector("#checkin-save");
+  const data = collectCheckin(card);
+  if (!data) { statusEl.textContent = "Indique comment tu arrives ce matin."; return; }
+  const { arrivalState, wellness, mobility } = data;
+  const date = todayISO();
+  btn.disabled = true;
+  statusEl.textContent = "Enregistrement…";
+  try {
+    const outcome = await runQueued("checkin", { date, arrivalState, wellness, mobility }, { key: `checkin:${date}`, label: "Check-in du matin" });
+    const healthSynced = !!(outcome.result && outcome.result.healthSynced);
+    // Patch local plutôt qu'un re-fetch de data/app/summary.json (pas encore
+    // régénéré à ce stade) — même motif que le composer de performance match.
+    const wellnessWithScore = { ...wellness, score: wellnessScore(wellness) };
+    const historyCard = card.querySelector(".checkin-card");
+    const mobilityNow = mobility || (historyCard && historyCard._history.today.mobility) || null;
+    const summarySlot = card.querySelector(".checkin-summary-slot");
+    statusEl.textContent = outcome.queued ? "Gardé sur le téléphone — envoi dès que le réseau revient." : "✓ Enregistré";
+    const pill = card.querySelector(".card-head .pill");
+    if (pill) { pill.className = "pill pill-ok"; pill.textContent = "Fait"; }
+    if (collapse) {
+      summarySlot.innerHTML = checkinSummaryHTML(wellnessWithScore, mobilityNow, arrivalState);
       card.querySelector(".checkin-form").hidden = true;
       wireCheckinEditButton(card);
-      const summarySlot = card.querySelector(".checkin-summary-slot");
+      statusEl.textContent = "";
       if (outcome.queued) summarySlot.insertAdjacentHTML("beforeend", `<p class="muted small">Gardé sur le téléphone — envoi dès que le réseau revient.</p>`);
-      maybeLaunchDigestAfterCheckin(date, healthSynced, summarySlot);
-      const historyCard = card.querySelector(".checkin-card");
-      if (historyCard && historyCard._history) {
-        historyCard._history.today = { date, arrival: arrivalState, wellness: wellnessWithScore, mobility };
-        refreshCheckinHistory(historyCard);
-        refreshAdaptOffer(historyCard, state.renderToken).catch(() => {});
-      }
-    } catch (err) {
-      statusEl.textContent = `Échec : ${err.message}`;
-    } finally {
-      btn.disabled = false;
     }
-  });
+    maybeLaunchDigestAfterCheckin(date, healthSynced, collapse ? summarySlot : statusEl.parentNode);
+    if (historyCard && historyCard._history) {
+      historyCard._history.today = { date, arrival: arrivalState, wellness: wellnessWithScore, mobility: mobilityNow };
+      refreshCheckinHistory(historyCard);
+      refreshAdaptOffer(historyCard, state.renderToken).catch(() => {});
+    }
+  } catch (err) {
+    statusEl.textContent = `Échec : ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 /** Lance le digest du jour dès que le check-in est enregistré, plutôt que
@@ -461,7 +504,7 @@ async function loadCheckin(token) {
   const wellnessToday = wellnessRaw && WELLNESS_DIMENSIONS.every((d) => wellnessRaw[d.key] != null)
     ? { ...wellnessRaw, score: wellnessScore(wellnessRaw) }
     : null;
-  const mobilityToday = live.mobility && live.mobility.done ? live.mobility : null;
+  const mobilityToday = live.mobility && (live.mobility.done || live.mobility.stiff_zones || live.mobility.note) ? live.mobility : null;
   const alreadyLogged = !!(arrivalStateToday || wellnessToday || mobilityToday);
 
   const slots = `

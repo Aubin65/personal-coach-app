@@ -16,6 +16,7 @@ export const STIFF_ZONES = [
   { id: "hanches", label: "Hanches" },
   { id: "ischios", label: "Ischios" },
   { id: "epaules", label: "Épaules" },
+  { id: "jambes", label: "Jambes (courbatures)" },
 ];
 
 export const STIFF_LEVELS = [
@@ -54,7 +55,7 @@ export function stiffnessSectionHTML(mobility) {
     .map((d) => `<button type="button" class="suggestion-chip${duration === d.id ? " active" : ""}" data-stiff-duration="${d.id}">${d.label}</button>`)
     .join("");
   return `
-      <p class="small checkin-section-title" style="margin-top:14px">Raideurs au réveil</p>
+      <p class="small checkin-section-title" style="margin-top:14px">Où ça tire ce matin ?</p>
       <p class="muted small">Touche une zone pour son niveau (1 tap : légère, 2 : gênante, 3 : limitante). Rien de coché = RAS.</p>
       <div class="suggestion-chips stiff-zones">${STIFF_ZONES.map((z) => chipHTML(z, zones[z.id])).join("")}</div>
       <p class="muted small stiff-levels-hint">${STIFF_LEVELS.map((l) => `<strong>${l.label}</strong> : ${l.hint}`).join(" · ")}</p>
@@ -115,4 +116,10 @@ export function stiffnessText(mobility) {
     return `${parts.join(", ")}${dur ? ` (${dur})` : ""}`;
   }
   return mobility.stiffness != null ? `raideur ${mobility.stiffness}/10` : "";
+}
+
+/** Courbatures 1-5 (5 = aucune) pour le bien-être : lues sur la zone « jambes »
+ * seulement — une raideur de dos n'est pas une courbature. */
+export function courbaturesScore(zones) {
+  return { legere: 4, genante: 3, limitante: 2 }[zones && zones.jambes] || 5;
 }
