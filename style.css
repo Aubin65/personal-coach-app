@@ -1043,6 +1043,12 @@ label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 
   font-weight: 600;
 }
 
+/* Raideurs par zone (ADR-0125) : la teinte monte avec le niveau. */
+.suggestion-chip.stiff-chip.active.stiff-legere { background: var(--gold-pale); border-color: var(--gold); color: var(--status-warn-text); }
+.suggestion-chip.stiff-chip.active.stiff-genante { background: var(--gold); border-color: var(--gold); color: #fff; }
+.suggestion-chip.stiff-chip.active.stiff-limitante { background: var(--danger); border-color: var(--danger); color: #fff; }
+.stiff-levels-hint { line-height: 1.5; }
+
 /* ---------- Voice input ---------- */
 .compose-row { display: flex; gap: 8px; align-items: flex-start; }
 .compose-row textarea { flex: 1; margin-bottom: 0; }

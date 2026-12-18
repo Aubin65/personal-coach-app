@@ -26,6 +26,7 @@ import { READINESS_LEVEL_LABELS, WORKLOAD_ZONE_LABELS } from "./data.js";
 import { formatHoursFr } from "./data-viz.js";
 import { SESSION_TYPES } from "../session-types.js";
 import { renderTodayDataCheck } from "../today-data-check.js";
+import { stiffnessSectionHTML, wireStiffness, readStiffness, stiffnessText } from "../stiffness.js";
 
 const ALERT_CATEGORY_LABELS = { blessure: "blessure / douleur", sommeil: "sommeil", poids: "poids", charge: "charge", prepa_physique: "préparation physique" };
 
@@ -80,7 +81,8 @@ function checkinSummaryHTML(wellness, mobility, arrivalState) {
   if (wellness) parts.push(`Bien-être : ${wellness.score}/100`);
   if (mobility) {
     const doneLabel = MOBILITY_DONE_LABELS[mobility.done] || mobility.done;
-    parts.push(`Étirements : ${doneLabel}${mobility.stiffness != null ? ` (raideur ${mobility.stiffness}/10)` : ""}`);
+    const stiff = stiffnessText(mobility);
+    parts.push(`Étirements : ${doneLabel}${stiff ? ` (${stiff})` : ""}`);
   }
   return `
     <div class="checkin-summary">
@@ -123,9 +125,7 @@ function checkinFormHTML(wellness, mobility, arrivalState, hidden) {
       <div class="checkin-more"${showMore ? "" : " hidden"}>
       <p class="small checkin-section-title" style="margin-top:14px">Étirements du matin</p>
       <div class="suggestion-chips">${mobilityChips}</div>
-      <div class="exercise-log-grid full" style="margin-top:8px">
-        <div><label>Raideur ressentie (0-10)</label><input type="number" id="checkin-stiffness" min="0" max="10" step="1" value="${mobility && mobility.stiffness != null ? mobility.stiffness : ""}" placeholder="0-10"></div>
-      </div>
+      ${stiffnessSectionHTML(mobility)}
       <p class="small checkin-section-title" style="margin-top:14px">Bien-être du jour</p>
       ${wellnessRows}
       <div class="compose-row" style="margin-top:10px">
@@ -242,7 +242,8 @@ function checkinHistoryHTML(entries) {
       if (e.wellness) parts.push(`bien-être ${e.wellness.score}/100`);
       if (e.mobility) {
         const doneLabel = MOBILITY_DONE_LABELS[e.mobility.done] || e.mobility.done;
-        parts.push(`étirements ${escapeHtmlText(String(doneLabel))}${e.mobility.stiffness != null ? ` (raideur ${e.mobility.stiffness}/10)` : ""}`);
+        const stiff = stiffnessText(e.mobility);
+        parts.push(`étirements ${escapeHtmlText(String(doneLabel))}${stiff ? ` (${escapeHtmlText(stiff)})` : ""}`);
       }
       return `<li>${sev}<strong>${label}</strong> — ${parts.join(" · ") || "—"}</li>`;
     })
@@ -341,6 +342,8 @@ function wireCheckinForm(card) {
     });
   });
 
+  wireStiffness(card);
+
   card.querySelectorAll("[data-mobility-done]").forEach((chip) => {
     chip.addEventListener("click", () => {
       card.querySelectorAll("[data-mobility-done]").forEach((c) => c.classList.toggle("active", c === chip));
@@ -361,7 +364,6 @@ function wireCheckinForm(card) {
     const statusEl = card.querySelector("#checkin-status");
     const arrivalChip = card.querySelector("[data-arrival-state].active");
     const mobilityDoneChip = card.querySelector("[data-mobility-done].active");
-    const stiffnessEl = card.querySelector("#checkin-stiffness");
     const noteEl = card.querySelector("#checkin-note");
     const wellness = {};
     for (const dim of WELLNESS_DIMENSIONS) {
@@ -379,7 +381,8 @@ function wireCheckinForm(card) {
     };
     const mobility = {
       done: mobilityDoneChip.dataset.mobilityDone,
-      stiffness: stiffnessEl.value !== "" ? Number(stiffnessEl.value) : null,
+      stiffness: null,
+      ...readStiffness(card),
       note: noteEl.value.trim() || null,
     };
 

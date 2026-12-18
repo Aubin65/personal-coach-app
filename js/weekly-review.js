@@ -46,6 +46,13 @@ export function reviewBodyHTML(r) {
     parts.push(`<li><strong>Match</strong> vs ${escapeHtmlText(m.opponent || "?")}${m.minutes ? ` (${m.minutes} min)` : ""}${bits ? ` : ${bits}` : ""}</li>`);
   });
   if (r.sleep_avg_h != null) parts.push(`<li><strong>Sommeil</strong> : ${fmtNum(r.sleep_avg_h)} h en moyenne</li>`);
+  const stiff = Object.entries(r.stiffness || {});
+  if (stiff.length) {
+    const names = { bas_dos: "bas du dos", haut_dos: "haut du dos / nuque", hanches: "hanches", ischios: "ischios", epaules: "épaules" };
+    const levels = { legere: "légère", genante: "gênante", limitante: "limitante" };
+    const txt = stiff.map(([z, v]) => `${names[z] || escapeHtmlText(z)} ${v.days} j (max ${levels[v.max_level] || v.max_level}${v.persisting_days ? `, reste après étirements ${v.persisting_days} j` : ""})`).join(" · ");
+    parts.push(`<li><strong>Raideurs</strong> : ${txt}</li>`);
+  }
   const nw = r.next_week || {};
   const hints = (nw.hints || []).map((h) => `${escapeHtmlText(h.name)} ${h.action === "down" ? "↓" : "↑"} ${fmtNum(h.load)} kg`);
   const next = [];
