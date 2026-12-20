@@ -141,6 +141,40 @@ export async function ghListDir(path) {
   return entries;
 }
 
+/** Applique `fn` à chaque élément avec au plus `limit` appels en vol à la
+ * fois ; résultats dans l'ordre de `items`. */
+export async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+const BULK_READ_CONCURRENCY = 10;
+
+/** Lit plusieurs fichiers d'un listing `ghListDir` (`[{path, sha}]`) — même
+ * résultat que `ghGetFile` sur chacun, sans la rafale (docs/adr/0127) :
+ *  - un fichier dont le `sha` du listing égale celui de sa dernière lecture
+ *    (Cache Storage) est resservi sans requête : un dossier de N fichiers
+ *    ne coûte plus que les fichiers réellement modifiés ;
+ *  - le reste part par paquets de BULK_READ_CONCURRENCY — 100+ requêtes
+ *    simultanées déclenchent la limite secondaire de GitHub (403). */
+export async function ghGetFiles(entries) {
+  return mapWithConcurrency(entries, BULK_READ_CONCURRENCY, async (entry) => {
+    if (entry.sha) {
+      const cached = await readCacheGet(entry.path);
+      if (cached && cached.sha === entry.sha) return cached;
+    }
+    return ghGetFile(entry.path);
+  });
+}
+
 /** Create or update a file. Retries once on a 409 (sha changed between our
  * read and this write — refetches the current sha and retries) since the
  * async coach-chat workflow can write concurrently. */

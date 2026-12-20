@@ -1,4 +1,4 @@
-import { ghGetFile, ghListDir } from "./github-api.js";
+import { ghGetFile, ghGetFiles, ghListDir } from "./github-api.js";
 import { sessionHasExecuted, todayISO, addDaysISO } from "./date-utils.js";
 import { blankSession } from "./session/session-model.js";
 import { isClubDay, loadClubConfig } from "./club-training.js";
@@ -76,7 +76,9 @@ export async function loadAppLogIndex() {
   const top = await ghListDir("data/training");
   const appLogDir = top.find((e) => e.name === "app-log" && e.type === "dir");
   const entries = appLogDir ? (await ghListDir("data/training/app-log")).filter((e) => e.type === "file" && e.name.endsWith(".json")) : [];
-  const files = await Promise.all(entries.map((e) => ghGetFile(e.path)));
+  // Un fichier par semaine, de plus en plus nombreux : jamais tous en
+  // parallèle, et seulement ceux qui ont changé (docs/adr/0127).
+  const files = await ghGetFiles(entries);
 
   const index = new Map();
   files.forEach((file, i) => {
