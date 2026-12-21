@@ -69,7 +69,7 @@ export function toWorking(ex) {
   }
   if (type === "circuit") {
     const measures = ex.measures || { per: [], tot: ["m_tours"] };
-    return { ...base, sets: [{ done: !isBlank(ex.block_result) }], measures, total: ex.measures_total || {}, block_meta: ex.block_meta || null };
+    return { ...base, sets: [{ done: !isBlank(ex.block_result) }], measures, total: ex.measures_total || {}, block_meta: ex.block_meta || null, laps: ex.lap_times_s || [] };
   }
 
   const doneN = isBlank(executed.reps) && isBlank(executed.load) ? 0 : parseInt(executed.sets, 10) || splitDash(executed.reps).length || 1;
@@ -119,6 +119,7 @@ export function toLog(w, original) {
     out.measures = w.measures;
     const t = w.total || {};
     out.measures_total = t;
+    if (w.laps && w.laps.length) out.lap_times_s = w.laps;
     if (!w.sets[0].done) { out.block_result = null; return out; }
     const parts = [];
     if (t.m_tours != null) parts.push(`${t.m_tours} tour${t.m_tours > 1 ? "s" : ""}${t.m_stat ? ` + ${t.m_stat}` : ""}`);

@@ -2,7 +2,7 @@
 // avec leur propre repli hors ligne dans github-client.js).
 // Réseau d'abord : une mise à jour des fichiers est prise dès qu'on est en ligne,
 // sans avoir à changer de version ici ; le cache ne sert que hors ligne.
-const CACHE = "sillage-shell-v7";
+const CACHE = "sillage-shell-v8";
 const SHELL = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const SHELL = [
   "./css/base.css",
   "./css/forge.css",
   "./css/blocs.css",
+  "./css/chrono.css",
   "./css/progres.css",
   "./css/seance.css",
   "./css/semaine.css",
@@ -36,6 +37,7 @@ const SHELL = [
   "./js/domain/session-model.js",
   "./js/domain/adjust.js",
   "./js/domain/block.js",
+  "./js/domain/chrono.js",
   "./js/domain/today.js",
   "./js/domain/week-grid.js",
   "./js/domain/week-template.js",
@@ -45,6 +47,7 @@ const SHELL = [
   "./js/ui/forge.js",
   "./js/ui/adjust.js",
   "./js/ui/blocs.js",
+  "./js/ui/chrono.js",
   "./js/ui/progres.js",
   "./js/ui/saisies.js",
   "./js/ui/seance.js",

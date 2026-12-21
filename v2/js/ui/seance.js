@@ -1,10 +1,31 @@
 // Séance « A · Lignes » (VERDICTS 2) : grille fixe n° · Charge · Volume · ✓,
 // supersets en tours, mesures choisies par exercice, RIR par série, enregistrée
 // à chaque changement (sur le téléphone tout de suite, sur GitHub peu après).
-import { toWorking, toLog, groupBlocks, MEASURES, MEASURE_CHOICES, startAdjustments, planLine } from "../domain/session-model.js";
+import { toWorking, toLog, groupBlocks, MEASURES, MEASURE_CHOICES, startAdjustments, planLine, formatLabel } from "../domain/session-model.js";
 import { longDate, ddmm, localStamp } from "../domain/dates.js";
 import { esc, kg, mmss, ICON, flash } from "./common.js";
 import { go } from "../main.js";
+import { openChrono, runningChrono } from "./chrono.js";
+import { chronoPlan } from "../domain/chrono.js";
+import { plannedText } from "../domain/proposal.js";
+
+/** Chrono plein écran d'un bloc (circuit, for time, AMRAP, EMOM) : le résultat remplit le total du bloc. */
+function openBlockChrono(it) {
+  const all = [it.orig, ...it.members];
+  const plan = chronoPlan(it.orig);
+  openChrono({
+    key: `${S.date}_${it.id}`, title: `Séance du ${ddmm(S.date)}`, label: formatLabel(it.orig, all.length) || "Bloc",
+    plan, stations: all.map((x) => [x.name, plannedText(x)]), last: it.last,
+    onDone: (r) => {
+      it.w.measures = { ...it.w.measures, tot: plan.mode === "amrap" ? ["m_tours", "m_stat"] : ["m_tours", "m_time"] };
+      it.w.total = { ...it.w.total, m_tours: r.m_tours, m_time: r.m_time, ...(r.m_stat != null ? { m_stat: r.m_stat } : {}) };
+      it.w.laps = r.laps;
+      it.w.sets[0].done = true;
+      save(); paint();
+      flash("Résultat enregistré dans la séance.");
+    },
+  });
+}
 
 const BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>';
 const STEP = { load: 2.5, reps: 1, dur: 5, durR: 5, rir: 1 };
@@ -190,8 +211,10 @@ function bodyA(it) {
   const w = it.w;
   if (w.type === "circuit") {
     const stations = [it.orig, ...it.members].map((x) => `${x.planned && x.planned.reps ? `${x.planned.reps} ` : ""}${x.name}${x.planned && x.planned.load ? ` · ${x.planned.load} kg` : ""}`);
-    return `<div class="la"><ol class="stations">${stations.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
-      <p class="cap">${esc(planText(it))}</p>${totalRow(it, true)}<div class="foot"><button class="split" data-notes="${it.id}">Ce que je note</button></div></div>`;
+    const run = runningChrono(`${S.date}_${it.id}`);
+    const laps = (w.laps || []).length ? `<p class="laps-line">Tours : ${w.laps.map((x) => mmss(x)).join(" · ")}</p>` : "";
+    return `<div class="la"><button class="chrono-go" data-chrono="${it.id}">⏱ ${run ? "Reprendre le chrono" : w.sets[0].done ? "Refaire au chrono" : "Lancer le chrono"}</button><ol class="stations">${stations.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+      <p class="cap">${esc(planText(it))}</p>${totalRow(it, true)}${laps}<div class="foot"><button class="split" data-notes="${it.id}">Ce que je note</button></div></div>`;
   }
   if (w.type === "cardio") {
     const rest = w.rest_s ? `récup ${w.rest_s >= 60 ? `${Math.round(w.rest_s / 6) / 10} min` : `${w.rest_s} s`}` : "";
@@ -346,6 +369,7 @@ function onClick(ev) {
   const d = t.dataset;
   if (d.close !== undefined && (t.classList.contains("veil") ? ev.target === t : true)) { S.menu = null; S.menuMode = null; S.sheet = null; S.notes = null; return paint(); }
   if (d.back !== undefined) { flush(); return go("aujourdhui"); }
+  if (d.chrono) return openBlockChrono(byId(d.chrono));
   if (d.feel) { S.feel = d.feel; return paint(); }
   if (d.zone) { S.zones = S.zones.includes(d.zone) ? S.zones.filter((z) => z !== d.zone) : [...S.zones, d.zone]; return paint(); }
   if (d.goFeel !== undefined && S.feel) { S.proposal = startAdjustments(S.items.map((x) => x.w), S.feel, S.zones); S.sheet = "adjust"; return paint(); }
