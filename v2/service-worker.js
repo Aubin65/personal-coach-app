@@ -2,7 +2,7 @@
 // avec leur propre repli hors ligne dans github-client.js).
 // Réseau d'abord : une mise à jour des fichiers est prise dès qu'on est en ligne,
 // sans avoir à changer de version ici ; le cache ne sert que hors ligne.
-const CACHE = "cap-shell-v1";
+const CACHE = "cap-shell-v2";
 const SHELL = [
   "./",
   "./index.html",
@@ -14,6 +14,8 @@ const SHELL = [
   "./css/seance.css",
   "./css/semaine.css",
   "./css/today.css",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon-32.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./js/ctx.js",

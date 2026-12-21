@@ -12,7 +12,7 @@ import { currentBlock } from "./today.js";
 import { esc, flash } from "./common.js";
 
 const NOTES_PATH = "data/config/forge-week-notes.json";
-const TOOLS = [["club", "Entraînement", "le soir en général"], ["match", "Match", "toute la journée"], ["p", "Pris", "perso, boulot"], ["l", "Libre", "effacer"]];
+const TOOLS = [["club", "Club", "entraînement, le soir"], ["match", "Match", "toute la journée"], ["p", "Pris", "perso, boulot"], ["l", "Libre", "effacer"]];
 const ENVIES = ["Plus de souffle", "Semaine légère"];
 const POLL_MS = 20000;
 const LOCAL = (monday) => `cap_forge_${monday}`;
@@ -33,7 +33,7 @@ function grid(w, attr, isType) {
     if (day.m === "match") return `<div class="day">${dl}<button class="cell match wide" data-${attr}="${i}|m"><b>Match</b><small>${day.match && !day.match.added ? `${esc(day.match.opponent)}${day.match.home_away ? ` · ${day.match.home_away === "Domicile" ? "domicile" : "extérieur"}` : ""}` : "ajouté par toi"}</small></button></div>`;
     return `<div class="day">${dl}${["m", "s"].map((s) => {
       const v = day[s];
-      const inner = v === "club" ? "<b>Entraînement</b><small>club</small>" : v === "p" ? "pris" : "<small>libre</small>";
+      const inner = v === "club" ? "<b>Club</b><small>entraînement</small>" : v === "p" ? "pris" : "<small>libre</small>";
       return `<button class="cell ${v === "club" ? "fix" : v === "p" ? "pris" : "empty"}" data-${attr}="${i}|${s}">${inner}</button>`;
     }).join("")}</div>`;
   }).join("");
@@ -82,7 +82,7 @@ function s2() {
     return `<div class="day">${dn(S.week, i)}${["m", "s"].map((s) => {
       const k = `${i}|${s}`, se = at[k];
       if (se) return `<button class="cell sess ${se.kind}${S.sel === se.id ? " sel" : ""}${S.pins[se.id] ? " pin" : ""}" data-pick="${se.id}"><b>${esc(shortName(se.name))}</b><small>50-60 min</small></button>`;
-      if (day[s] === "club") return `<div class="cell fix"><b>Entraînement</b><small>club</small></div>`;
+      if (day[s] === "club") return `<div class="cell fix"><b>Club</b><small>entraînement</small></div>`;
       if (day[s] === "p") return `<div class="cell pris">pris</div>`;
       if (selSe) return `<button class="cell target" data-drop="${k}"><b>Ici</b><small>${slotAllowed(S.week, selSe, i, s) ? "possible" : "contre une règle"}</small></button>`;
       return `<div class="cell empty"><small>libre</small></div>`;

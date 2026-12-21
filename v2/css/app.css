@@ -23,3 +23,7 @@
 .v-progres .top { padding-top: calc(18px + env(safe-area-inset-top)); }
 .v-progres .set .chips button.on { background: var(--ink); color: var(--bg); }
 .v-progres .hist span:first-child { white-space: nowrap; margin-right: 10px; }
+.v-forge .day > * { min-width: 0; }
+.v-forge .cell b, .v-forge .cell small, .v-forge .tool b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.v-forge .tool { min-width: 0; }
+.v-forge .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
