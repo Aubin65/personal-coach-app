@@ -6,6 +6,7 @@ import { addDays, ddmm, dayShort } from "../domain/dates.js";
 import { currentBlock, blockLabel } from "./today.js";
 import { esc, kg } from "./common.js";
 import { applyTheme } from "../main.js";
+import { pushState, enablePush, disablePush } from "../data/push.js";
 
 const REFS = [
   ["back_squat", "Back Squat", "four_rm_kg"],
@@ -183,6 +184,7 @@ function reglages() {
   const opt = (k, l) => `<button class="${pref === k ? "on" : ""}" data-theme="${k}">${l}</button>`;
   return head("Réglages", "Sillage", "progres") + `<div class="set"><div><span>Thème</span><small></small></div><div class="chips" style="padding:0 0 12px">${opt("auto", "Auto · salle le soir")}${opt("jour", "Jour")}${opt("salle", "Salle")}</div></div>
     <div class="set"><button data-nav="forge/type">Semaines types<small>saison, intersaison ›</small></button><button data-nav="forge">Forge<small>préparer une semaine ›</small></button></div>
+    <div class="set" data-push-row><div><span>Notifications</span><small>…</small></div></div>
     <div class="set"><button data-logout>Se déconnecter de GitHub<small>sur ce téléphone</small></button></div>`;
 }
 
@@ -191,9 +193,24 @@ export async function render(view, ctx, params) {
   const d = await data(ctx);
   const html = kind === "ex" ? exPage(d, arg, ctx.today) : kind === "force" ? forcePage(d, ctx.today) : kind === "sec" ? secPage(d, arg, ctx.today) : kind === "reglages" ? reglages() : home(d, ctx.today);
   view.innerHTML = html;
-  view.onclick = (ev) => {
+  const pushRow = async () => {
+    const row = view.querySelector("[data-push-row]");
+    if (!row) return;
+    const st = await pushState(ctx.repo).catch(() => "indispo");
+    const txt = { on: "activées sur ce téléphone", ailleurs: "envoyées à un autre appareil ou à l'ancienne app", off: "désactivées", bloque: "bloquées dans Réglages iOS › Notifications › Sillage", indispo: "installe Sillage sur l'écran d'accueil (iOS 16.4+) pour les recevoir" }[st];
+    const btn = st === "on" ? '<button class="pushbtn" data-push="off">Désactiver</button>' : st === "off" || st === "ailleurs" ? '<button class="pushbtn" data-push="on">Recevoir ici</button>' : "";
+    row.innerHTML = `<div><span>Notifications</span><small>${txt}</small></div>${btn}`;
+  };
+  if (kind === "reglages") pushRow();
+  view.onclick = async (ev) => {
     const el = ev.target.closest("button");
     if (!el) return;
+    if (el.dataset.push) {
+      el.disabled = true;
+      try { if (el.dataset.push === "on") await enablePush(ctx.repo); else await disablePush(ctx.repo); }
+      catch (err) { alert(`Notifications : ${err.message}`); }
+      return pushRow();
+    }
     if (el.dataset.range) { range = el.dataset.range; view.innerHTML = exPage(d, arg, ctx.today); }
     if (el.dataset.theme) { localStorage.setItem("cap_theme", el.dataset.theme); applyTheme("progres"); view.innerHTML = reglages(); }
     if (el.dataset.ask) { sessionStorage.setItem("cap_coach_ctx", JSON.stringify({ label: el.dataset.ask, prefix: `[Progrès ${el.dataset.ask}]` })); location.hash = "coach"; }

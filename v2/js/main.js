@@ -4,6 +4,7 @@ import { mockClient } from "./data/mock-client.js";
 import { createCtx } from "./ctx.js";
 import { ICON, esc } from "./ui/common.js";
 import { todayISO } from "./domain/dates.js";
+import { deepLinkRoute } from "./domain/deeplink.js";
 
 const SCREENS = {
   aujourdhui: () => import("./ui/today.js"),
@@ -89,8 +90,19 @@ function loginScreen(errorText = "") {
   });
 }
 
+/** Ouvre l'écran d'un lien de notification et retire ?go=… de l'adresse (le reste, ?mock=1 compris, est gardé). */
+function followDeepLink(search) {
+  const route = deepLinkRoute(search, ctx ? ctx.today : todayISO());
+  if (!route) return;
+  const q = new URLSearchParams(location.search);
+  for (const k of ["go", "date", "slot"]) q.delete(k);
+  history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}#${route}`);
+  render();
+}
+
 function start() {
   ctx = createCtx(mock ? mockClient() : githubClient(), { mock });
+  if (deepLinkRoute(location.search, ctx.today)) { followDeepLink(location.search); window.addEventListener("hashchange", render); return; }
   if (mock) window.capCtx = ctx; // vérifications locales uniquement
   window.addEventListener("hashchange", render);
   render();
@@ -101,4 +113,7 @@ if (!mock && !getToken()) loginScreen(); else start();
 // Pas de zoom : iOS ignore user-scalable=no, on bloque le pincement ici (le double-tap est coupé en CSS).
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-if ("serviceWorker" in navigator && !mock) navigator.serviceWorker.register("service-worker.js").catch(() => {});
+if ("serviceWorker" in navigator && !mock) {
+  navigator.serviceWorker.register("service-worker.js").catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "deeplink" && ctx) followDeepLink(new URL(e.data.url).search); });
+}

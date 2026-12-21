@@ -45,3 +45,14 @@ input, textarea, select { font-size: max(16px, 1em); }
 
 /* Cadran Sillage : l'anneau descend un peu pour que la traînée, au-dessus de l'aiguille, reste visible. */
 .v-today .dial .ring { right: -58px; top: -12px; width: 220px; height: 220px; }
+
+/* Réglages : ligne Notifications. */
+.v-progres [data-push-row] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.v-progres [data-push-row] small { display: block; }
+.v-progres .pushbtn { flex: none; padding: 8px 12px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font: 600 14px var(--sans); }
+.v-progres .set .chips { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: auto; margin: 0; padding: 0 0 12px; border-bottom: 0; }
+.v-progres .set .chips button { width: auto; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; height: 34px; }
+.v-progres [data-push-row] > div { display: block; width: auto; flex: 1; padding: 0; border: 0; }
+.v-progres [data-push-row] { padding: 14px; }
+.v-progres [data-push-row] small { margin-top: 3px; line-height: 1.35; }
+.v-progres .set .pushbtn { width: auto; padding: 8px 12px; border: 0; }
