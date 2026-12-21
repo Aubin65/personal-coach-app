@@ -58,12 +58,14 @@ input, textarea, select { font-size: max(16px, 1em); }
 .v-progres .set .pushbtn { width: auto; padding: 8px 12px; border: 0; }
 
 /* Forge · aperçu d'une séance proposée : blocs et raisons des exercices. */
-.v-forge .prev { margin-top: 8px; display: grid; gap: 6px; }
-.v-forge .prev .pb { border-left: 2px solid var(--accent); padding: 2px 0 2px 10px; display: grid; gap: 6px; }
-.v-forge .prev .ph { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-.v-forge .prev .pl { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
-.v-forge .prev .pl span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.v-forge .prev .pe small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+.v-forge .prev, .v-semaine .prev { margin-top: 8px; display: grid; gap: 6px; }
+.v-semaine .edet .prev { padding: 10px 12px; border-radius: 14px; background: var(--bg); }
+.v-semaine .edet .fmt { margin-top: 2px; font: 600 12px var(--sans); color: var(--accent); }
+.v-forge .prev .pb, .v-semaine .prev .pb { border-left: 2px solid var(--accent); padding: 2px 0 2px 10px; display: grid; gap: 6px; }
+.v-forge .prev .ph, .v-semaine .prev .ph { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.v-forge .prev .pl, .v-semaine .prev .pl { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.v-forge .prev .pl span, .v-semaine .prev .pl span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v-forge .prev .pe small, .v-semaine .prev .pe small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
 
 /* Panneau « Retoucher avec le coach » (js/ui/adjust.js), Forge et Forge de bloc. */
 .adj-layer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }

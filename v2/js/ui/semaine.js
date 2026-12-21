@@ -10,6 +10,7 @@ import { currentBlock } from "./today.js";
 import { prepareCard } from "./blocs.js";
 import { blockOverview } from "../domain/block.js";
 import { esc, flash } from "./common.js";
+import { sessionPreview, sessionHint } from "./session-preview.js";
 
 export const WEEK_SLOTS = "data/config/week-slots.json";
 const SLOT = { m: "midi", s: "soir" };
@@ -56,13 +57,12 @@ function detail() {
   const [i, slot] = S.sel.split("|");
   const cell = S.grid[i][slot];
   const s = cell.session;
-  const ex = (s.exercises || []).slice(0, 8).map((e) => `<div><span>${esc(e.name)}</span><span>${esc(plannedText(e))}</span></div>`).join("");
   const date = S.grid[i].date;
   return `<div class="edet k-${cell.kind}"><div class="eyebrow">${esc(longDate(date))} · ${SLOT[slot]}</div>
-    <h2>${esc(s.name || "Séance")}</h2>${s.notes ? `<p class="s">${esc(s.notes)}</p>` : ""}
+    <h2>${esc(s.name || "Séance")}</h2>${(s.exercises || []).length ? `<p class="fmt">${esc(sessionHint(s))}</p>` : ""}${s.notes ? `<p class="s">${esc(s.notes)}</p>` : ""}
     <div class="chips">${(s.exercises || []).length ? `<button data-open="${date}">Voir la séance</button>` : ""}
       <button data-move="${S.sel}">Déplacer</button></div>
-    ${ex ? `<div class="exl">${ex}</div>` : ""}</div>`;
+    ${(s.exercises || []).length ? sessionPreview(s) : ""}</div>`;
 }
 
 function paint() {

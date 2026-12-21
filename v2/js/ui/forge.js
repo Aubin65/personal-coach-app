@@ -12,6 +12,7 @@ import { currentBlock } from "./today.js";
 import { blockOverview, weekForm } from "../domain/block.js";
 import { esc, flash } from "./common.js";
 import { openAdjust } from "./adjust.js";
+import { sessionPreview, sessionHint } from "./session-preview.js";
 
 const ADJUST_WEEK = ["Moins de volume", "Plus de volume", "Séances plus courtes", "Plus de cardio", "Plus de haut du corps", "Rien de lourd la veille du club", "Changer un exercice", "Une séance de moins", "Une séance de plus"];
 import { groupBlocks, formatLabel } from "../domain/session-model.js";
@@ -74,24 +75,7 @@ function objCard() {
 }
 // Aperçu d'une séance proposée : les blocs tels qu'ils se feront (circuit, superset…), et pour chaque exercice
 // la raison donnée par le coach (`why`, sinon ses notes).
-function preview(session) {
-  const ex = session.exercises || [];
-  return `<div class="prev">${groupBlocks(ex).map((b) => {
-    const head = formatLabel(ex[b.items[0]], b.items.length);
-    const items = b.items.map((i) => {
-      const e = ex[i], why = e.why || e.notes;
-      return `<div class="pe"><div class="pl"><b>${esc(e.name)}</b><span>${esc(plannedText(e))}</span></div>${why ? `<small>${esc(why)}</small>` : ""}</div>`;
-    }).join("");
-    return head ? `<div class="pb"><div class="ph">${esc(head)}</div>${items}</div>` : items;
-  }).join("")}</div>`;
-}
-// Sous-titre d'une case du squelette : le format marquant de la séance, sinon son nombre d'exercices (pas de durée).
-function sessionHint(session) {
-  const ex = session.exercises || [];
-  const block = groupBlocks(ex).find((b) => b.kind === "circuit") || groupBlocks(ex).find((b) => b.kind === "superset");
-  if (block) return block.kind === "circuit" ? `avec ${(formatLabel(ex[block.items[0]], 1) || "circuit").split(" · ")[0].toLowerCase()}` : "avec supersets";
-  return `${ex.length} exercice${ex.length > 1 ? "s" : ""}`;
-}
+const preview = (session) => sessionPreview(session);
 
 function waiting() {
   return `<div class="top"><div class="eyebrow">Forge · semaine du ${ddmm(S.monday)}</div><h1>Squelette</h1></div>${prog(2)}
