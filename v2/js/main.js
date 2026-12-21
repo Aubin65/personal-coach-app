@@ -1,0 +1,101 @@
+// Point d'entrée : connexion, thème, navigation par hash, barre du bas.
+import { githubClient, getToken, setToken, verifyToken } from "./data/github-client.js";
+import { mockClient } from "./data/mock-client.js";
+import { createCtx } from "./ctx.js";
+import { ICON, esc } from "./ui/common.js";
+import { todayISO } from "./domain/dates.js";
+
+const SCREENS = {
+  aujourdhui: () => import("./ui/today.js"),
+  seance: () => import("./ui/seance.js"),
+  semaine: () => import("./ui/semaine.js"),
+  forge: () => import("./ui/forge.js"),
+  progres: () => import("./ui/progres.js"),
+  coach: () => import("./ui/coach.js"),
+  saisie: () => import("./ui/saisies.js"),
+};
+const TAB_OF = { aujourdhui: "aujourdhui", saisie: "aujourdhui", seance: "aujourdhui", semaine: "semaine", forge: "semaine", progres: "progres", coach: "coach" };
+
+const mock = new URLSearchParams(location.search).has("mock");
+const app = document.getElementById("app");
+let ctx = null;
+let current = null;
+
+// Thème : réglage auto (jour la journée, salle le soir et en séance), ou forcé.
+export function applyTheme(route) {
+  const pref = localStorage.getItem("cap_theme") || "auto";
+  const h = new Date().getHours();
+  const salle = pref === "salle" || (pref === "auto" && (route === "seance" || h >= 19 || h < 7));
+  app.className = salle ? "t-salle" : "t-jour";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", salle ? "#0b0c0b" : "#eceae4");
+  app.classList.toggle("in-session", route === "seance");
+}
+
+function parseRoute() {
+  const [name, ...rest] = (location.hash.slice(1) || "aujourdhui").split("/");
+  return { name: SCREENS[name] ? name : "aujourdhui", params: rest.map(decodeURIComponent) };
+}
+
+export function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
+
+function tabbar(active, pendingCount) {
+  const tab = (key, icon, label) => `<button class="tab${active === key ? " on" : ""}" data-nav="${key}">${icon}${label}${key === "coach" && pendingCount ? '<i class="dot"></i>' : ""}</button>`;
+  return `<nav class="tabbar">${tab("aujourdhui", ICON.today, "Aujourd'hui")}${tab("semaine", ICON.week, "Semaine")}
+    <button class="tab-add" data-plus aria-label="Ajouter">${ICON.plus}</button>
+    ${tab("progres", ICON.prog, "Progrès")}${tab("coach", ICON.coach, "Coach")}</nav>`;
+}
+
+async function render() {
+  const route = parseRoute();
+  applyTheme(route.name);
+  ctx.today = (mock && new URLSearchParams(location.search).get("today")) || todayISO();
+  if (current && current.leave) current.leave();
+  app.innerHTML = `<div class="phone v-${route.name === "aujourdhui" || route.name === "saisie" ? "today" : route.name === "coach" ? "progres" : route.name}"><div class="loading">…</div></div>${tabbar(TAB_OF[route.name])}${mock ? '<span class="mock-flag">MOCK · rien n\'est écrit</span>' : ""}`;
+  try {
+    const mod = await SCREENS[route.name]();
+    current = mod;
+    const view = app.querySelector(".phone");
+    await mod.render(view, ctx, route.params);
+    ctx.pending().then((p) => {
+      const dot = p.length && !app.querySelector('.tab[data-nav="coach"] .dot');
+      if (dot) app.querySelector('.tab[data-nav="coach"]')?.insertAdjacentHTML("beforeend", '<i class="dot"></i>');
+    }).catch(() => {});
+  } catch (err) {
+    console.error(err);
+    app.querySelector(".phone").innerHTML = `<div class="error-box"><h2>Impossible de charger</h2><p>${esc(err.message)}</p><button data-retry>Réessayer</button></div>`;
+  }
+}
+
+app.addEventListener("click", async (ev) => {
+  const nav = ev.target.closest("[data-nav]");
+  if (nav) { go(nav.dataset.nav); return; }
+  if (ev.target.closest("[data-plus]")) { (await import("./ui/saisies.js")).openPlus(ctx); return; }
+  if (ev.target.closest("[data-retry]")) { ctx.invalidate(); render(); }
+});
+
+function loginScreen(errorText = "") {
+  applyTheme("aujourdhui");
+  app.innerHTML = `<div class="phone"><form class="login"><h1>Cap</h1>
+    <p>Colle ton jeton GitHub (le même que pour l'app actuelle) : il reste sur ce téléphone.</p>
+    <input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    ${errorText ? `<p class="err">${esc(errorText)}</p>` : ""}<button>Se connecter</button></form></div>`;
+  app.querySelector("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const token = e.target.token.value.trim();
+    if (!token) return;
+    if (!(await verifyToken(token).catch(() => false))) { loginScreen("Jeton refusé, ou sans droit d'écriture sur le dépôt."); return; }
+    setToken(token);
+    start();
+  });
+}
+
+function start() {
+  ctx = createCtx(mock ? mockClient() : githubClient(), { mock });
+  if (mock) window.capCtx = ctx; // vérifications locales uniquement
+  window.addEventListener("hashchange", render);
+  render();
+}
+
+if (!mock && !getToken()) loginScreen(); else start();
+
+if ("serviceWorker" in navigator && !mock) navigator.serviceWorker.register("service-worker.js").catch(() => {});

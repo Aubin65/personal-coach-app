@@ -1,0 +1,25 @@
+/* Ajouts propres à l'app (hors maquettes) : petites variantes communes. */
+.v-today .li.ss { padding-left: 14px; position: relative; }
+.v-today .li.ss::before { content: ""; position: absolute; left: 2px; top: -6px; bottom: 50%; border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); width: 7px; border-radius: 0 0 0 6px; }
+.v-today .box .sub { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v-seance .top { padding-top: calc(12px + env(safe-area-inset-top)); }
+.v-seance .nameinput { width: 100%; height: 50px; margin: 6px 0 8px; padding: 0 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--rule); font-size: 16px; }
+.v-seance .stack { padding-bottom: 90px; }
+.v-semaine .coach1 { white-space: normal; }
+.v-semaine .top2 .wknav { display: flex; gap: 6px; }
+.v-semaine .top2 .wknav button { width: 40px; height: 40px; border-radius: 12px; background: var(--soft); font-size: 20px; }
+.v-semaine .ecell.target { outline: 2px dashed var(--accent); outline-offset: -3px; }
+.v-semaine .tile.moving { opacity: .45; }
+.v-semaine .eh.today b { color: var(--accent); }
+.v-semaine .fmsg .lnk { margin-left: 6px; text-decoration: underline; font-weight: 600; }
+.v-semaine .top2 { padding-top: calc(18px + env(safe-area-inset-top)); }
+.v-forge .coach .rat { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
+.v-forge .coach .rat.open { display: block; }
+.v-forge .coach .lnk { display: block; margin-top: 4px; font: 600 13px var(--sans); color: var(--accent); }
+.v-forge .top { padding-top: calc(18px + env(safe-area-inset-top)); }
+.v-forge .done { padding-top: calc(18px + env(safe-area-inset-top)); }
+.v-progres .recent { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v-progres .jal > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v-progres .top { padding-top: calc(18px + env(safe-area-inset-top)); }
+.v-progres .set .chips button.on { background: var(--ink); color: var(--bg); }
+.v-progres .hist span:first-child { white-space: nowrap; margin-right: 10px; }

@@ -1,0 +1,49 @@
+/* Socle « Cap » (DA D · Fusion, VERDICTS 1) : jetons jour / salle, page, barre du bas. */
+:root {
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+.t-jour  { --bg: #eceae4; --ink: #10110f; --muted: #6a6b64; --rule: #d6d3ca; --card: #ffffff; --soft: #e3e0d8; --accent: #c9932f; --on-accent: #10110f; --ok: #2f7d4a; --warn: #b5602a; --bar: rgba(236,234,228,.95); --dial: #10110f; --dial-ink: #f3f0e8; --leg: #1c1d1a; color-scheme: light; }
+.t-salle { --bg: #0b0c0b; --ink: #f3f0e8; --muted: #8b8c84; --rule: #262722; --card: #161714; --soft: #20211d; --accent: #e3b04f; --on-accent: #0b0c0b; --ok: #7fbf8a; --warn: #e08a52; --bar: rgba(11,12,11,.95); --dial: #161714; --dial-ink: #f3f0e8; --leg: #1f201c; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+html, body { min-height: 100%; }
+body { font-family: var(--sans); -webkit-font-smoothing: antialiased; background: var(--bg); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+button, textarea, input, select { font: inherit; color: inherit; background: none; border: 0; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+textarea, input { -webkit-user-select: text; user-select: text; }
+.num { font-variant-numeric: tabular-nums; }
+#app { color: var(--ink); background: var(--bg); min-height: 100vh; }
+.phone { position: relative; max-width: 420px; min-height: 100vh; margin: 0 auto; background: var(--bg); overflow-x: clip; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+
+.tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px; z-index: 30;
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--rule);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--muted); padding: 4px 0; min-height: 44px; justify-content: center; }
+.tab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.tab.on { color: var(--ink); font-weight: 600; }
+.tab .dot { position: absolute; margin-left: 18px; margin-top: -26px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.tab-add { justify-self: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.tab-add svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.2; fill: none; }
+.in-session .tabbar { display: none; }
+
+/* États communs */
+.loading { padding: 120px 24px; text-align: center; color: var(--muted); font: italic 16px var(--serif); }
+.error-box { margin: 90px 16px 0; padding: 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--rule); }
+.error-box h2 { font: 400 22px var(--serif); margin-bottom: 6px; }
+.error-box p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.error-box button { margin-top: 14px; height: 46px; padding: 0 18px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; }
+.flash { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 60; width: calc(100% - 32px); max-width: 388px;
+  padding: 13px 16px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.flash.warn { background: var(--warn); color: #fff; }
+.mock-flag { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 8px; z-index: 70; font: 600 10.5px var(--mono); padding: 4px 8px; border-radius: 999px; background: var(--warn); color: #fff; }
+
+/* Connexion */
+.login { padding: calc(80px + env(safe-area-inset-top)) 24px 40px; }
+.login h1 { font: 400 34px/1.1 var(--serif); }
+.login p { margin-top: 12px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.login input { margin-top: 22px; width: 100%; height: 52px; padding: 0 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--rule); font-family: var(--mono); font-size: 14px; }
+.login button { margin-top: 14px; width: 100%; height: 54px; border-radius: 16px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 16px; }
+.login .err { color: var(--warn); margin-top: 10px; font-size: 14px; }

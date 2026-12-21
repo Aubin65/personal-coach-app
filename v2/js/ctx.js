@@ -1,0 +1,55 @@
+// Contexte partagé par les écrans : dépôt, date du jour, données lues une fois
+// puis gardées jusqu'à la prochaine écriture (invalidate).
+import { createRepo } from "./data/repo.js";
+import { playedFixtures, activeTemplate } from "./domain/week-template.js";
+import { todayISO, mondayOf } from "./domain/dates.js";
+
+export const TEMPLATES_PATH = "data/config/week-templates.json";
+export const DEFAULT_TEMPLATES = {
+  active: "saison",
+  auto: true,
+  templates: {
+    saison: { name: "Saison", from: "09-01", to: "05-31", slots: [
+      { m: "p", s: "l" }, { m: "l", s: "l" }, { m: "l", s: "club" }, { m: "p", s: "l" },
+      { m: "l", s: "l" }, { m: "l", s: "l" }, { m: "l", s: "l" }] },
+    inter: { name: "Intersaison", from: "06-01", to: "08-31", slots: [
+      { m: "p", s: "l" }, { m: "l", s: "l" }, { m: "p", s: "l" }, { m: "p", s: "l" },
+      { m: "l", s: "l" }, { m: "l", s: "l" }, { m: "l", s: "p" }] },
+  },
+};
+
+export function createCtx(client, { mock = false } = {}) {
+  const repo = createRepo(client);
+  const memo = new Map();
+  const once = (key, fn) => {
+    if (!memo.has(key)) memo.set(key, fn().catch((e) => { memo.delete(key); throw e; }));
+    return memo.get(key);
+  };
+  const ctx = {
+    repo,
+    mock,
+    today: todayISO(),
+    invalidate(...keys) { if (!keys.length) memo.clear(); else keys.forEach((k) => [...memo.keys()].filter((m) => m.startsWith(k)).forEach((m) => memo.delete(m))); },
+    summary: () => once("summary", () => repo.readJSON("data/app/summary.json", {})),
+    club: () => once("club", () => repo.readJSON("data/config/club-training.json", { weekdays: [3] })),
+    fixtures: () => once("fixtures", () => repo.fixtures()),
+    async played() {
+      return once("played", async () => {
+        const [fx, teams, weeks] = await Promise.all([ctx.fixtures(), repo.readJSON("data/config/match-teams.json", { teams: ["Première"] }), repo.readJSON("data/config/match-weeks.json", { overrides: {} })]);
+        return playedFixtures(fx, teams.teams || ["Première"], weeks.overrides || {});
+      });
+    },
+    templates: () => once("templates", () => repo.readJSON(TEMPLATES_PATH, DEFAULT_TEMPLATES)),
+    async template(date) { return activeTemplate(await ctx.templates(), date); },
+    alerts: () => once("alerts", () => repo.readJSON("data/alerts/active.json", [])),
+    conversation: () => once("conversation", () => repo.conversation()),
+    pending: () => once("pending", () => repo.pendingProposals()),
+    session: (date) => once(`session:${date}`, () => repo.session(date)),
+    week: (monday = mondayOf(ctx.today)) => once(`session:week:${monday}`, async () => {
+      const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${monday}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
+      return Promise.all(dates.map((d) => repo.session(d).then((s) => ({ date: d, session: s }))));
+    }),
+    strengthTargets: () => once("targets", () => repo.readJSON("data/config/strength-targets.json", {})),
+  };
+  return ctx;
+}
