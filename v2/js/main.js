@@ -75,7 +75,7 @@ app.addEventListener("click", async (ev) => {
 
 function loginScreen(errorText = "") {
   applyTheme("aujourdhui");
-  app.innerHTML = `<div class="phone"><form class="login"><h1>Cap</h1>
+  app.innerHTML = `<div class="phone"><form class="login"><h1>Sillage</h1>
     <p>Colle ton jeton GitHub (le même que pour l'app actuelle) : il reste sur ce téléphone.</p>
     <input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
     ${errorText ? `<p class="err">${esc(errorText)}</p>` : ""}<button>Se connecter</button></form></div>`;

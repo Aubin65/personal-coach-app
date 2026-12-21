@@ -181,7 +181,7 @@ function secPage(d, id, today) {
 function reglages() {
   const pref = localStorage.getItem("cap_theme") || "auto";
   const opt = (k, l) => `<button class="${pref === k ? "on" : ""}" data-theme="${k}">${l}</button>`;
-  return head("Réglages", "Cap", "progres") + `<div class="set"><div><span>Thème</span><small></small></div><div class="chips" style="padding:0 0 12px">${opt("auto", "Auto · salle le soir")}${opt("jour", "Jour")}${opt("salle", "Salle")}</div></div>
+  return head("Réglages", "Sillage", "progres") + `<div class="set"><div><span>Thème</span><small></small></div><div class="chips" style="padding:0 0 12px">${opt("auto", "Auto · salle le soir")}${opt("jour", "Jour")}${opt("salle", "Salle")}</div></div>
     <div class="set"><button data-nav="forge/type">Semaines types<small>saison, intersaison ›</small></button><button data-nav="forge">Forge<small>préparer une semaine ›</small></button></div>
     <div class="set"><button data-logout>Se déconnecter de GitHub<small>sur ce téléphone</small></button></div>`;
 }
