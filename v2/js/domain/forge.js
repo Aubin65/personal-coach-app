@@ -7,7 +7,9 @@ import { placeSessions, bestSlotOnDay, slotAllowed } from "./placement.js";
 const CELL = { l: "libre", p: "pris", club: "entraînement club" };
 
 /** Message `[Forge]` posté dans la conversation du coach. */
-export function forgeRequest({ monday, week, envies = [], consigne = "" }) {
+const FORME_TXT = { reprise: "reprise (volume et charges modérés)", montee: "montée (on pousse l'étape)", allegee: "allégée (volume réduit, fraîcheur)", test: "test (placer le test de fin de bloc)" };
+
+export function forgeRequest({ monday, week, envies = [], consigne = "", forme = null }) {
   const lines = week.map((d) => {
     const label = `${dayLong(d.date)} ${ddmm(d.date)}`;
     if (d.match) return `- ${label} : match (${d.match.opponent})`;
@@ -21,6 +23,7 @@ export function forgeRequest({ monday, week, envies = [], consigne = "" }) {
     "",
     "Chaque séance dure 50-60 min. Pas de primer de match sauf si je le demande.",
   ];
+  if (forme) out.push(`Bloc ${forme.block}, semaine ${forme.n}/${forme.of} : ${FORME_TXT[forme.form] || forme.form}.`);
   if (envies.length) out.push(`Envies pour la semaine : ${envies.join(", ")}.`);
   if (consigne.trim()) out.push(`Consignes d'Aubin pour cette semaine : ${consigne.trim()}`);
   return out.join("\n");

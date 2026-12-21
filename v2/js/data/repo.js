@@ -121,6 +121,18 @@ export function createRepo(client) {
       }
     },
 
+    /** Forge de bloc : brouillon (écrit par l'app), réponse du coach (écrite par le coach), fiche .md. */
+    blockDraft(label) { return readJSON(`data/blocks/drafts/${label}.json`); },
+    blockCoach(label) { return readJSON(`data/blocks/drafts/${label}.coach.json`); },
+    saveBlockDraft(label, message, mutate) {
+      return updateJSON(`data/blocks/drafts/${label}.json`, { label, sections: {}, messages: [] }, message, mutate);
+    },
+    async writeBlockMarkdown(label, build, message) {
+      const path = `data/blocks/${label}.md`;
+      const f = await client.get(path);
+      await client.put(path, build(f ? f.content : null), message, f ? f.sha : null);
+    },
+
     async conversation() { return readJSON(CONVERSATION, []); },
 
     async postMessage(text, at) {

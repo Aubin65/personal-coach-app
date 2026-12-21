@@ -7,6 +7,8 @@ import { composeWeek } from "../domain/week-template.js";
 import { addDays, mondayOf, weekDates, dayShort, longDate, ddmm } from "../domain/dates.js";
 import { plannedText } from "../domain/proposal.js";
 import { currentBlock } from "./today.js";
+import { prepareCard } from "./blocs.js";
+import { blockOverview } from "../domain/block.js";
 import { esc, flash } from "./common.js";
 
 export const WEEK_SLOTS = "data/config/week-slots.json";
@@ -87,7 +89,7 @@ function paint() {
       <div class="glegend"><span><i class="a-libre"></i>libre</span><span><i class="a-pris"></i>pris</span><span>touche une case vide pour changer</span></div>
       ${detail()}</div>
     <p class="hint" style="margin:10px 18px 0">${sessionsN} séance${sessionsN > 1 ? "s" : ""} · ${clubN} club${S.pendingForge ? " · une semaine proposée attend dans la Forge" : ""}</p>
-    ${forgeCta(g, today)}
+    ${forgeCta(g, today)}${S.blocta || ""}
     <div class="links">${forgeAlt(g, today)}<button data-nav="forge/type">Semaines types <small>saison, intersaison ›</small></button></div>`;
 }
 
@@ -124,7 +126,8 @@ async function load(ctx, monday) {
 export async function render(view, ctx, [mondayParam]) {
   const monday = mondayParam || mondayOf(ctx.today);
   const data = await load(ctx, monday);
-  S = { ctx, view, monday, ...data, grid: weekGrid({ days: data.days, slots: data.slots, played: data.played }), sel: null, moving: null, msg: null };
+  const o = blockOverview(await ctx.blocks().catch(() => []), ctx.today);
+  S = { ctx, view, monday, blocta: o.prepare ? prepareCard(o) : "", ...data, grid: weekGrid({ days: data.days, slots: data.slots, played: data.played }), sel: null, moving: null, msg: null };
   view.onclick = onClick;
   paint();
 }

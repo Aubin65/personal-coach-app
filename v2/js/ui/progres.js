@@ -92,8 +92,8 @@ function home(d, today) {
   ];
   const refHTML = refs.map((e) => `<button class="refrow" data-nav="progres/ex/${encodeURIComponent(e.name)}"><span>${esc(e.name)}<small>${esc(e.last)}</small></span><span class="tr ${e.dir}">${e.dir === "up" ? "↑ " : ""}${esc(e.trend)}<small>${esc(e.sub)}</small></span></button>`).join("");
   const force = `<div class="rowx static"><button class="t" data-nav="progres/force" style="text-align:left">Force<small>${squat.rm ? `4RM squat ${kg(squat.rm)} kg` : "4RM squat —"}${squat.target ? ` · cible ${squat.target}` : ""}</small></button><span class="k num">${squat.rm ? `${kg(squat.rm)} kg` : "—"}<small>squat 4RM</small></span><button class="chev" data-nav="progres/force">›</button></div><div class="refs">${refHTML}</div>`;
-  return head("Progrès", d.block ? blockLabel(d.block) : "Progrès") + `<div class="pad">${etapeCard(d.block, d.summary)}</div><div class="sec">Sections</div>
-    <div class="rows">${force}${rows.map(([id, t, r]) => `<button class="rowx" data-nav="progres/sec/${id}"><span class="t">${t}${recentHTML(r.recent)}</span><span class="k num ${r.tone}">${esc(r.key)}<small>${esc(r.keySub)}</small></span><span class="chev">›</span></button>`).join("")}</div>
+  return head("Progrès", d.block ? blockLabel(d.block) : "Progrès") + `<div class="pad"><div class="etape-link" data-nav="blocs" role="button">${etapeCard(d.block, d.summary)}<p class="help" style="margin:6px 2px 0">Blocs : retoucher le bloc en cours, voir les précédents ›</p></div></div><div class="sec">Sections</div>
+    <div class="rows">${force}${rows.map(([id, t, r]) => `<button class="rowx" data-nav="${id === "histo" ? "blocs" : `progres/sec/${id}`}"><span class="t">${t}${recentHTML(r.recent)}</span><span class="k num ${r.tone}">${esc(r.key)}<small>${esc(r.keySub)}</small></span><span class="chev">›</span></button>`).join("")}</div>
     <p class="help" style="margin:8px 18px 0">Progrès récents : sur les trois dernières semaines.</p>`;
 }
 

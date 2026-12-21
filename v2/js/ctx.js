@@ -55,6 +55,13 @@ export function createCtx(client, { mock = false } = {}) {
       const dates = files.map((e) => e.name.replace(/\.json$/, "")).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= block.start && d <= block.end);
       return Promise.all(dates.map((d) => ctx.session(d).then((session) => ({ date: d, session }))));
     }),
+    /** Blocs connus : [{ label, hasMd, draft }] (data/blocks/*.md et drafts/*.json). */
+    blocks: () => once("blocks", async () => {
+      const [files, drafts] = await Promise.all([repo.listDir("data/blocks").catch(() => []), repo.listDir("data/blocks/drafts").catch(() => [])]);
+      const md = new Set(files.map((e) => e.name).filter((n) => /^B\d+\.md$/.test(n)).map((n) => n.slice(0, -3)));
+      const dr = new Set(drafts.map((e) => e.name).filter((n) => /^B\d+\.json$/.test(n)).map((n) => n.slice(0, -5)));
+      return Promise.all([...new Set([...md, ...dr])].map(async (label) => ({ label, hasMd: md.has(label), draft: dr.has(label) ? await repo.blockDraft(label) : null })));
+    }),
     strengthTargets: () => once("targets", () => repo.readJSON("data/config/strength-targets.json", {})),
   };
   return ctx;

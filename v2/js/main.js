@@ -12,10 +12,11 @@ const SCREENS = {
   semaine: () => import("./ui/semaine.js"),
   forge: () => import("./ui/forge.js"),
   progres: () => import("./ui/progres.js"),
+  blocs: () => import("./ui/blocs.js"),
   coach: () => import("./ui/coach.js"),
   saisie: () => import("./ui/saisies.js"),
 };
-const TAB_OF = { aujourdhui: "aujourdhui", saisie: "aujourdhui", seance: "aujourdhui", semaine: "semaine", forge: "semaine", progres: "progres", coach: "coach" };
+const TAB_OF = { aujourdhui: "aujourdhui", saisie: "aujourdhui", seance: "aujourdhui", semaine: "semaine", forge: "semaine", progres: "progres", blocs: "progres", coach: "coach" };
 
 const mock = new URLSearchParams(location.search).has("mock");
 const app = document.getElementById("app");
@@ -51,7 +52,7 @@ async function render() {
   applyTheme(route.name);
   ctx.today = (mock && new URLSearchParams(location.search).get("today")) || todayISO();
   if (current && current.leave) current.leave();
-  app.innerHTML = `<div class="phone v-${route.name === "aujourdhui" || route.name === "saisie" ? "today" : route.name === "coach" ? "progres" : route.name}"><div class="loading">…</div></div>${tabbar(TAB_OF[route.name])}${mock ? '<span class="mock-flag">MOCK · rien n\'est écrit</span>' : ""}`;
+  app.innerHTML = `<div class="phone v-${route.name === "aujourdhui" || route.name === "saisie" ? "today" : route.name === "coach" ? "progres" : route.name === "blocs" ? "progres v-blocs" : route.name}"><div class="loading">…</div></div>${tabbar(TAB_OF[route.name])}${mock ? '<span class="mock-flag">MOCK · rien n\'est écrit</span>' : ""}`;
   try {
     const mod = await SCREENS[route.name]();
     current = mod;

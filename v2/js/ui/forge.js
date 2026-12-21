@@ -9,6 +9,7 @@ import { plannedText } from "../domain/proposal.js";
 import { TEMPLATES_PATH } from "../ctx.js";
 import { WEEK_SLOTS } from "./semaine.js";
 import { currentBlock } from "./today.js";
+import { blockOverview, weekForm } from "../domain/block.js";
 import { esc, flash } from "./common.js";
 import { groupBlocks, formatLabel } from "../domain/session-model.js";
 
@@ -316,7 +317,11 @@ async function build(el) {
   const note = `${S.envies.length ? `Envies : ${S.envies.join(", ")}. ` : ""}${S.consigne.trim()}`.trim();
   await repo.updateJSON(NOTES_PATH, {}, `App : consigne Forge ${S.monday}`, (all) => { const next = { ...all }; if (note) next[S.monday] = note; else delete next[S.monday]; return next; });
   if (S.pending) await repo.client.del(`data/training/app-log/pending/${S.monday}.json`, `Squelette Forge refait : ${S.monday}`, S.pending._sha);
-  const out = await repo.postMessage(forgeRequest({ monday: S.monday, week: S.w, envies: S.envies, consigne: S.consigne }), localStamp());
+  const o = blockOverview(await S.ctx.blocks().catch(() => []), S.ctx.today);
+  const blk = [o.current, o.upcoming, ...o.past].find((b) => b && b.start <= S.monday && S.monday <= b.end);
+  const wf = blk && weekForm(blk, S.monday);
+  const forme = wf ? { block: blk.label, ...wf } : null;
+  const out = await repo.postMessage(forgeRequest({ monday: S.monday, week: S.w, envies: S.envies, consigne: S.consigne, forme }), localStamp());
   S.ctx.invalidate("pending", "conversation");
   S.pending = null; S.screen = "s2";
   if (!out.dispatched) flash("Le coach n'a pas pu être réveillé tout de suite : la réponse viendra au prochain passage automatique.", { warn: true, ms: 5000 });

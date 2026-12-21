@@ -48,7 +48,7 @@ function stepLeg(block, summary) {
   if (lift) {
     // Meilleure série depuis le début du bloc, charges à tirets comprises (le résumé ne lit pas les tirets).
     const hist = ((summary && summary.exercise_history) || {})[lift.exercise] || [];
-    const best = hist.filter((e) => e.date >= block.start).flatMap((e) => String(e.load ?? "").split("-").map(Number)).filter(Number.isFinite);
+    const best = hist.filter((e) => e.date >= block.start).flatMap((e) => String(e.load ?? "").split("-").map((x) => Number(x.replace(",", ".")))).filter(Number.isFinite);
     if (best.length) {
       const cur = Math.max(...best);
       lift.current = Math.max(cur, lift.current || 0);
@@ -177,6 +177,11 @@ export async function render(view, ctx) {
 
   view.innerHTML = `${head}${dial(block, next, today, summary)}${coachLine(phrase(state, tomorrow, alerts))}${body}${valider}${state.kind !== "veille" ? tomorrowChip(tomorrow) : tomorrowChip(tomorrow)}`;
 
+  import("./blocs.js").then(async ({ prepareCard }) => {
+    const { blockOverview } = await import("../domain/block.js");
+    const o = blockOverview(await ctx.blocks(), today);
+    if (o.prepare) view.querySelector(".dial")?.insertAdjacentHTML("afterend", prepareCard(o));
+  }).catch(() => {});
   if (block) ctx.blockSessions(block).then((entries) => {
     const r = view.querySelector(".dial .ring");
     if (r) r.outerHTML = ring(blockTrail(entries, today));
