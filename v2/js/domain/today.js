@@ -26,3 +26,15 @@ export function dayState({ date, session, club, fixtures }) {
   if (tomorrow) return { kind: "veille", match: tomorrow, session, suggestPrimer: false };
   return { kind: "repos", session, suggestPrimer: false };
 }
+
+/**
+ * Traînée du cadran (Sillage) : une marque par séance d'entraînement du bloc, triée par date.
+ * « faite » si saisie ; avant aujourd'hui sans saisie, « manquee » ; sinon « a_venir ».
+ * Le repos et le club ne laissent pas de marque.
+ */
+export function blockTrail(entries, today) {
+  return entries
+    .filter(({ session: s }) => !!s && s.type !== "repos" && s.type !== "rugby" && (s.exercises || []).length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ date, session }) => hasExecuted(session) ? "faite" : date < today ? "manquee" : "a_venir");
+}

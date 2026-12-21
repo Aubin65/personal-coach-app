@@ -1,5 +1,5 @@
 // Aujourd'hui (DA D · cadran ; états validés dans Saisies le 21/12).
-import { dayState } from "../domain/today.js";
+import { dayState, blockTrail } from "../domain/today.js";
 import { addDays, daysBetween, longDate, ddmm, dayShort } from "../domain/dates.js";
 import { groupBlocks } from "../domain/session-model.js";
 import { plannedText, sessionChanges } from "../domain/proposal.js";
@@ -7,10 +7,31 @@ import { esc, kg, proposalHTML, flash } from "./common.js";
 
 export const MOTTO = "Si l'on ne sait pas vers quel port on navigue, aucun vent n'est favorable.";
 
-const ring = `<svg class="ring" viewBox="0 0 200 200" fill="none" stroke="currentColor">
-  <circle cx="100" cy="100" r="80" stroke-opacity=".18"/><circle cx="100" cy="100" r="62" stroke-opacity=".12"/>
-  ${Array.from({ length: 36 }, (_, k) => { const a = k * 10 * Math.PI / 180, r1 = k % 9 === 0 ? 70 : 75; return `<line x1="${100 + Math.cos(a) * r1}" y1="${100 + Math.sin(a) * r1}" x2="${100 + Math.cos(a) * 80}" y2="${100 + Math.sin(a) * 80}" stroke-opacity=".35"/>`; }).join("")}
-  <path d="M100 38 L108 100 L100 92 L92 100 Z" fill="var(--accent)" stroke="none" transform="rotate(32 100 100)"/></svg>`;
+// Cadran Sillage (maquette DA Sillage, variante 1) : l'aiguille et, derrière elle sur l'anneau, une marque par séance
+// faite du bloc (les anciennes s'effacent), un rond vide par séance manquée, et la suite en gris devant l'aiguille.
+const NEEDLE = 32, STEP = 11, R = 86;
+const rad = (d) => (d * Math.PI) / 180;
+const pos = (deg) => [100 + Math.sin(rad(deg)) * R, 100 - Math.cos(rad(deg)) * R];
+const fx = (n) => n.toFixed(1);
+export function ring(trail = []) {
+  const past = trail.filter((t) => t !== "a_venir").slice(-12), ahead = trail.filter((t) => t === "a_venir").slice(0, 6);
+  let marks = "", arc = "";
+  past.slice().reverse().forEach((t, k) => {
+    const [x, y] = pos(NEEDLE - STEP * (k + 1));
+    marks += t === "faite"
+      ? '<circle cx="' + fx(x) + '" cy="' + fx(y) + '" r="' + fx(Math.max(2.4, 4.2 - k * .2)) + '" fill="var(--accent)" fill-opacity="' + (1 - k / (past.length + 1)).toFixed(2) + '" stroke="none"/>'
+      : '<circle cx="' + fx(x) + '" cy="' + fx(y) + '" r="3.4" stroke-opacity=".45"/>';
+  });
+  ahead.forEach((_, k) => { const [x, y] = pos(NEEDLE + STEP * (k + 1)); marks += '<circle cx="' + fx(x) + '" cy="' + fx(y) + '" r="2.2" fill="currentColor" fill-opacity=".28" stroke="none"/>'; });
+  if (past.length) {
+    const [x0, y0] = pos(NEEDLE), [x1, y1] = pos(NEEDLE - STEP * past.length);
+    arc = '<defs><linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="' + fx(x0) + '" y1="' + fx(y0) + '" x2="' + fx(x1) + '" y2="' + fx(y1) + '"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>'
+      + '<path d="M' + fx(x0) + ' ' + fx(y0) + ' A' + R + ' ' + R + ' 0 ' + (STEP * past.length > 180 ? 1 : 0) + ' 0 ' + fx(x1) + ' ' + fx(y1) + '" stroke="url(#trail)" stroke-width="2"/>';
+  }
+  const ticks = Array.from({ length: 36 }, (_, k) => { const an = rad(k * 10), r1 = k % 9 === 0 ? 62 : 67; return '<line x1="' + fx(100 + Math.cos(an) * r1) + '" y1="' + fx(100 + Math.sin(an) * r1) + '" x2="' + fx(100 + Math.cos(an) * 72) + '" y2="' + fx(100 + Math.sin(an) * 72) + '" stroke-opacity=".25"/>'; }).join("");
+  return '<svg class="ring" viewBox="0 0 200 200" fill="none" stroke="currentColor"><circle cx="100" cy="100" r="72" stroke-opacity=".12"/>' + ticks + arc + marks
+    + '<path d="M100 38 L108 100 L100 92 L92 100 Z" fill="var(--accent)" stroke="none" transform="rotate(' + NEEDLE + ' 100 100)"/></svg>';
+}
 
 /** Bloc en cours (summary.json › block_progress). */
 export function currentBlock(summary, today) {
@@ -46,7 +67,7 @@ function dueLeg(next, today) {
   return `<div class="leg"><div class="k">Échéance</div><div class="big num">${n}<small> j</small></div><div class="s">${esc(next.opponent)}${where ? ` (${where})` : ""} · ${n === 0 ? "aujourd'hui" : n === 1 ? "demain" : ddmm(next.date)}</div></div>`;
 }
 export function dial(block, next, today, summary) {
-  return `<section class="dial">${ring}<p class="motto">« ${MOTTO} »</p><div class="legs">${stepLeg(block, summary)}${dueLeg(next, today)}</div></section>`;
+  return `<section class="dial">${ring()}<p class="motto">« ${MOTTO} »</p><div class="legs">${stepLeg(block, summary)}${dueLeg(next, today)}</div></section>`;
 }
 export const coachLine = (t) => `<div class="coach"><span class="av">C</span><p>${esc(t)}</p></div>`;
 
@@ -156,6 +177,11 @@ export async function render(view, ctx) {
   }
 
   view.innerHTML = `${head}${dial(block, next, today, summary)}${coachLine(phrase(state, tomorrow, alerts))}${body}${valider}${state.kind !== "veille" ? tomorrowChip(tomorrow) : tomorrowChip(tomorrow)}`;
+
+  if (block) ctx.blockSessions(block).then((entries) => {
+    const r = view.querySelector(".dial .ring");
+    if (r) r.outerHTML = ring(blockTrail(entries, today));
+  }).catch(() => { /* la traînée est un bonus : sans réseau, le cadran reste nu */ });
 
   view.onclick = async (ev) => {
     const ok = ev.target.closest("[data-pok]"), no = ev.target.closest("[data-pno]");

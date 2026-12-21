@@ -42,3 +42,6 @@ input, textarea, select { font-size: max(16px, 1em); }
 .v-semaine .forgecta small { display: block; margin-top: 3px; font: 500 13px var(--sans); opacity: .8; }
 .v-semaine .forgecta > span:last-child { font-size: 26px; font-weight: 400; }
 .v-semaine .links { margin-top: 10px; }
+
+/* Cadran Sillage : l'anneau descend un peu pour que la traînée, au-dessus de l'aiguille, reste visible. */
+.v-today .dial .ring { right: -58px; top: -12px; width: 220px; height: 220px; }

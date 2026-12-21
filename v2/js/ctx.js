@@ -49,6 +49,12 @@ export function createCtx(client, { mock = false } = {}) {
       const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${monday}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
       return Promise.all(dates.map((d) => repo.session(d).then((s) => ({ date: d, session: s }))));
     }),
+    /** Séances du bloc (data/training/app-log), une lecture par jour qui a un fichier. */
+    blockSessions: (block) => once(`session:block:${block.start}`, async () => {
+      const files = await repo.listDir("data/training/app-log");
+      const dates = files.map((e) => e.name.replace(/\.json$/, "")).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= block.start && d <= block.end);
+      return Promise.all(dates.map((d) => ctx.session(d).then((session) => ({ date: d, session }))));
+    }),
     strengthTargets: () => once("targets", () => repo.readJSON("data/config/strength-targets.json", {})),
   };
   return ctx;
