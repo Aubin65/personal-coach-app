@@ -98,4 +98,7 @@ function start() {
 
 if (!mock && !getToken()) loginScreen(); else start();
 
+// Pas de zoom : iOS ignore user-scalable=no, on bloque le pincement ici (le double-tap est coupé en CSS).
+for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 if ("serviceWorker" in navigator && !mock) navigator.serviceWorker.register("service-worker.js").catch(() => {});

@@ -178,6 +178,13 @@ export async function render(view, ctx, [sub]) {
   const block = currentBlock(summary, monday) || currentBlock(summary, ctx.today);
   S = { ctx, view, monday, cfg: structuredClone(cfg), played, block, objectives: block ? block.objectives || [] : [], notesAll: notes, weekSlotsAll, tool: "club", envies: [], consigne: "", draft: "", sel: null, open: null, objOpen: false, msg: null, warn: false, pins: {}, screen: sub === "type" ? "type" : "s1" };
   await loadWeek();
+  // Demande déjà envoyée, pas encore de réponse : on rouvre sur l'attente de l'étape 2.
+  if (S.pending && S.screen === "s1") S.screen = "s2"; // une proposition attend : on l'ouvre
+  else if (!S.pending && S.screen === "s1") {
+    const conv = await ctx.conversation().catch(() => []);
+    const lastA = conv.map((m) => m.role).lastIndexOf("assistant");
+    if (conv.slice(lastA + 1).some((m) => m.role === "user" && String(m.text).startsWith(`[Forge] Squelette IA pour la semaine du ${S.monday}`))) { S.screen = "s2"; startPolling(); }
+  }
   view.onclick = onClick;
   view.oninput = (ev) => {
     if (ev.target.matches("[data-consigne]")) S.consigne = ev.target.value;
@@ -227,7 +234,7 @@ async function onClick(ev) {
     if (d.step1 !== undefined) { S.screen = "s1"; return paint(); }
     if (d.step2 !== undefined) { S.screen = "s2"; return paint(); }
     if (d.refresh !== undefined) { S.pending = await loadPending(); if (S.pending) setupSkeleton(); else flash("Pas encore de réponse du coach."); return paint(); }
-    if (d.build !== undefined) return build(el);
+    if (d.build !== undefined) return await build(el);
     if (d.rat !== undefined) { S.ratOpen = !S.ratOpen; return paint(); }
     if (d.objopen !== undefined) { S.objOpen = !S.objOpen; return paint(); }
     if (d.open) { S.open = S.open === d.open ? null : d.open; return paint(); }
@@ -255,7 +262,7 @@ async function onClick(ev) {
       S.draft = ""; S.msg = "C'est noté : le coach retouche le squelette. Actualise dans quelques minutes."; S.pending = S.pending || null;
       return paint();
     }
-    if (d.validate !== undefined) return validate(el);
+    if (d.validate !== undefined) return await validate(el);
     // Semaines types
     if (d.edit) { S.edit = d.edit; return paint(); }
     if (d.tpaint) {

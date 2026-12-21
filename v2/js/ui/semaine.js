@@ -88,8 +88,8 @@ function paint() {
       <div class="glegend"><span><i class="a-libre"></i>libre</span><span><i class="a-pris"></i>pris</span><span>touche une case vide pour changer</span></div>
       ${detail()}</div>
     <p class="hint" style="margin:10px 18px 0">${sessionsN} séance${sessionsN > 1 ? "s" : ""} · ${clubN} club${S.pendingForge ? " · une semaine proposée attend dans la Forge" : ""}</p>
-    <div class="links"><button data-nav="forge">${isNext || S.pendingForge ? "Construire cette semaine" : "Préparer la semaine prochaine"} <small>Forge ›</small></button>
-      <button data-nav="forge/type">Semaines types <small>saison, intersaison ›</small></button></div>`;
+    <button class="forgecta" data-nav="forge"><span>${isNext || S.pendingForge ? "Construire cette semaine" : "Préparer la semaine prochaine"}<small>${S.pendingForge ? "une proposition du coach t'attend" : "créneaux, envies, puis le coach place les séances"}</small></span><span aria-hidden="true">›</span></button>
+    <div class="links"><button data-nav="forge/type">Semaines types <small>saison, intersaison ›</small></button></div>`;
 }
 
 async function load(ctx, monday) {

@@ -27,3 +27,18 @@
 .v-forge .cell b, .v-forge .cell small, .v-forge .tool b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .v-forge .tool { min-width: 0; }
 .v-forge .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Pas de zoom : double-tap coupé, et champs à 16 px pour qu'iOS ne zoome pas au focus. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+input, textarea, select { font-size: max(16px, 1em); }
+
+/* Forge : la barre d'action passe au-dessus de la barre d'onglets (71 px). */
+.v-forge .foot { bottom: calc(71px + env(safe-area-inset-bottom)); padding-bottom: 10px; z-index: 29; }
+.phone.v-forge { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+.v-forge .toast { bottom: calc(150px + env(safe-area-inset-bottom)); }
+
+/* Semaine : l'accès à la Forge en vrai bouton. */
+.v-semaine .forgecta { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: calc(100% - 36px); margin: 18px 18px 0; padding: 16px 18px; border-radius: 18px; background: var(--accent); color: var(--on-accent); text-align: left; font: 700 17px var(--sans); box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+.v-semaine .forgecta small { display: block; margin-top: 3px; font: 500 13px var(--sans); opacity: .8; }
+.v-semaine .forgecta > span:last-child { font-size: 26px; font-weight: 400; }
+.v-semaine .links { margin-top: 10px; }
