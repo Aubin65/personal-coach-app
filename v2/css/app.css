@@ -64,3 +64,35 @@ input, textarea, select { font-size: max(16px, 1em); }
 .v-forge .prev .pl { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
 .v-forge .prev .pl span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .v-forge .prev .pe small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+
+/* Panneau « Retoucher avec le coach » (js/ui/adjust.js), Forge et Forge de bloc. */
+.adj-layer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.adj-scrim { position: absolute; inset: 0; width: 100%; background: rgba(0,0,0,.45); }
+.adj-sheet { position: relative; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); border-radius: 26px 26px 0 0; padding: 6px 18px calc(18px + env(safe-area-inset-bottom)); }
+.adj-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--rule); margin: 4px auto 10px; }
+.adj-head { display: flex; justify-content: space-between; align-items: center; }
+.adj-head h2 { font: 600 22px var(--serif); }
+.adj-x { width: 36px; height: 36px; border-radius: 50%; background: var(--soft); font-size: 20px; }
+.adj-lede { color: var(--muted); font-size: 13.5px; line-height: 1.4; margin-top: 4px; }
+.adj-k { margin-top: 16px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+.adj-k small { letter-spacing: 0; text-transform: none; font-weight: 400; }
+.adj-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.adj-chips button { min-height: 38px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--rule); background: var(--bg); font: 600 13.5px var(--sans); text-align: left; }
+.adj-chips button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.adj-text { position: relative; margin-top: 8px; }
+.adj-text textarea { width: 100%; min-height: 128px; resize: none; padding: 12px 52px 12px 14px; border-radius: 16px; border: 1px solid var(--rule); background: var(--bg); font: 16px/1.45 var(--sans); color: var(--ink); outline: none; }
+.adj-text textarea:focus { border-color: var(--accent); }
+.adj-mic { position: absolute; right: 8px; bottom: 10px; width: 38px; height: 38px; border-radius: 50%; background: var(--soft); font-size: 17px; }
+.adj-mic.on { background: var(--warn); color: #fff; }
+.adj-keep { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.adj-keep b { color: var(--ink); }
+.adj-preview { margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.adj-foot { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin-top: 16px; }
+.adj-foot button { height: 52px; border-radius: 16px; font: 700 16px var(--sans); }
+.adj-cancel { padding: 0 16px; border: 1px solid var(--rule); font-weight: 600 !important; font-size: 14.5px !important; }
+.adj-send { background: var(--accent); color: var(--on-accent); }
+.adj-send:disabled { opacity: .45; }
+.adjbtn { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 14px 16px 0; padding: 14px 16px; border-radius: 18px; border: 1.5px solid var(--accent); background: var(--card); text-align: left; }
+.adjbtn > span:first-child { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 17px; flex: none; }
+.adjbtn b { display: block; font: 700 15.5px var(--sans); }
+.adjbtn small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }

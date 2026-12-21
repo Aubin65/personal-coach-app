@@ -7,6 +7,9 @@ import { blockOverview, fromDraft, fromProposal, toSections, blockMarkdown, merg
   retoucheText, etapeLine, etapeReached, nextLabel, defaultForms, FORMS, FORM_LABEL, kg } from "../domain/block.js";
 import { ddmm, longDate, localStamp } from "../domain/dates.js";
 import { esc, flash } from "./common.js";
+import { openAdjust } from "./adjust.js";
+
+const ADJUST_BLOCK = ["Cible plus prudente", "Cible plus ambitieuse", "Plus de vitesse", "Plus de conditionnement", "Moins de jambes", "Plus de haut du corps", "Bloc plus court", "Une semaine allégée de plus"];
 
 const n = (v) => Number(String(v).replace(",", "."));
 const pctOf = (b, got) => (b.etape && got != null && b.etape.target !== b.etape.start ? Math.round(((got - b.etape.start) / (b.etape.target - b.etape.start)) * 100) : null);
@@ -126,7 +129,7 @@ function form(today) {
       <div class="help">La Forge de la semaine s'appuie dessus : une semaine allégée baisse le volume, une semaine test place le test.</div></div>
     <div class="sec">Test de fin de bloc</div>
     <div class="field"><input data-f="test" value="${esc(b.test)}" placeholder="Ex. Back Squat 3RM, fin de S4"></div>
-    ${F.isNext ? `<div class="ask"><input data-consigne placeholder="Une consigne ? Ex. : plus de vitesse, moins de jambes"><button data-refine aria-label="Envoyer au coach">↑</button></div><p class="note">Le coach refait sa proposition avec ta consigne et garde ce que tu as changé ici.</p>`
+    ${F.isNext ? `<button class="adjbtn" data-refine><span aria-hidden="true">✎</span><span><b>Retoucher avec le coach</b><small>il refait sa proposition et garde ce que tu as changé ici</small></span></button>`
       : b.retouches.length ? `<div class="sec">Retouches</div><div class="hist">${b.retouches.map((r) => `<div><b>${ddmm(r.at)}</b> · ${esc(r.text)}</div>`).join("")}</div>` : ""}
     <div class="foot"><button class="sec2" data-nav="blocs">Annuler</button><button class="main" data-save>${F.isNext ? `Valider le bloc ${esc(b.label)}` : "Enregistrer"}</button></div>`;
 }
@@ -144,8 +147,7 @@ function waitPage(o, prev, sent) {
     ? `<div class="coach"><span class="av">C</span><p>Je prépare le bilan de ${esc(prev ? prev.label : "ton dernier bloc")} et ma proposition pour ${esc(o.nextLabel)}. Tu reçois une notification dès qu'elle est prête.</p></div>
        <div class="pad"><button class="ghost" data-self>Remplir moi-même en attendant</button></div>`
     : `<div class="coach"><span class="av">C</span><p>Je fais d'abord le bilan de ${esc(prev ? prev.label : "ton dernier bloc")}, puis je te propose ${esc(o.nextLabel)} : une étape chiffrée, deux objectifs au plus, la forme de chaque semaine et un test. Tu retouches ensuite ce que tu veux.</p></div>
-       <div class="ask"><input data-consigne placeholder="Une consigne ? Ex. : priorité vitesse"><button data-request aria-label="Demander">↑</button></div>
-       <div class="pad"><button class="main wide" data-request>Demander la proposition au coach</button><button class="ghost" data-self>Remplir moi-même</button></div>`);
+       <div class="pad"><button class="main wide" data-request>Demander la proposition au coach</button><button class="ghost" data-consigne>Avec une consigne d'abord</button><button class="ghost" data-self>Remplir moi-même</button></div>`);
 }
 
 function requestText(o, prev, consigne, current) {
@@ -206,19 +208,24 @@ export async function render(view, ctx, params) {
     const el = ev.target.closest("button");
     if (!el || el.disabled) return;
     if (el.dataset.self !== undefined) { F = { isNext: true, coach: null, b: selfProposal(o, d.summary) }; return paint(form(ctx.today)); }
-    if (el.dataset.request !== undefined) {
-      const consigne = (view.querySelector("[data-consigne]")?.value || "").trim();
-      el.disabled = true;
+    const request = async (consigne) => {
       const text = requestText(o, prev, consigne), at = stamp();
-      try {
+      {
         await ctx.repo.saveBlockDraft(o.nextLabel, `Sillage : demande du bloc ${o.nextLabel}`, (dr) => ({ ...dr, label: o.nextLabel,
           sections: { ...(dr.sections || {}), debut: o.nextStart, duree_semaines: (dr.sections || {}).duree_semaines || 4 },
           status: "brouillon", requested_at: at, messages: [...(dr.messages || []), { role: "aubin", text, at }], updated_at: at }));
         await ctx.repo.postMessage(text, at);
-      } catch (err) { el.disabled = false; return flash(`Envoi impossible : ${err.message}`, { warn: true }); }
+      }
       ctx.invalidate("blocks", "conversation");
       flash("Demande envoyée au coach.");
       return render(view, ctx, params);
+    };
+    if (el.dataset.request !== undefined) {
+      el.disabled = true;
+      try { return await request(""); } catch (err) { el.disabled = false; return flash(`Envoi impossible : ${err.message}`, { warn: true }); }
+    }
+    if (el.dataset.consigne !== undefined) {
+      return openAdjust({ title: `Consigne pour ${o.nextLabel}`, lede: "Le coach en tient compte dans son bilan et sa proposition.", chips: ADJUST_BLOCK, placeholder: "Ex. : vise plutôt 110 kg, et allège la semaine du match du 10/01.", send: "Demander la proposition", onSend: request });
     }
     if (!F) return;
     const b = F.b;
@@ -233,19 +240,19 @@ export async function render(view, ctx, params) {
     }
     if (el.dataset.wf) { const i = Number(el.dataset.wf); b.semaines[i] = FORMS[(FORMS.indexOf(b.semaines[i]) + 1) % FORMS.length]; return paint(form(ctx.today)); }
     if (el.dataset.refine !== undefined) {
-      const consigne = (view.querySelector("[data-consigne]")?.value || "").trim();
-      if (!consigne) return flash("Écris d'abord ta consigne.");
+      return openAdjust({ title: `Retoucher ${b.label} avec le coach`, lede: "Choisis ce que tu veux revoir ; ce que tu as déjà changé dans le formulaire est gardé.",
+        targets: ["Durée", "Étape", "Objectifs", "Gênes", "Forme des semaines", "Test"], chips: ADJUST_BLOCK, placeholder: "Ex. : vise plutôt 110 kg, et allège la semaine du match du 10/01.", send: "Envoyer au coach", onSend: async (consigne) => {
       const text = requestText(o, prev, consigne, b), at = stamp();
-      el.disabled = true;
-      try {
+      {
         await ctx.repo.saveBlockDraft(b.label, `Sillage : consigne pour le bloc ${b.label}`, (dr) => ({ ...dr, label: b.label, sections: { ...(dr.sections || {}), ...toSections(b) },
           status: "brouillon", requested_at: at, messages: [...(dr.messages || []), { role: "aubin", text, at }], updated_at: at }));
         await ctx.repo.postMessage(text, at);
-      } catch (err) { el.disabled = false; return flash(`Envoi impossible : ${err.message}`, { warn: true }); }
+      }
       F = null;
       ctx.invalidate("blocks", "conversation");
       flash("Consigne envoyée : le coach refait sa proposition.");
       return render(view, ctx, params);
+      } });
     }
     if (el.dataset.save !== undefined) {
       if (!b.etape || !b.etape.exercise || !Number.isFinite(b.etape.start) || !Number.isFinite(b.etape.target)) return flash("Il faut une étape chiffrée : exercice, départ et cible.", { warn: true });

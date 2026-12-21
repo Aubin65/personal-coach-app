@@ -11,6 +11,9 @@ import { WEEK_SLOTS } from "./semaine.js";
 import { currentBlock } from "./today.js";
 import { blockOverview, weekForm } from "../domain/block.js";
 import { esc, flash } from "./common.js";
+import { openAdjust } from "./adjust.js";
+
+const ADJUST_WEEK = ["Moins de volume", "Plus de volume", "Séances plus courtes", "Plus de cardio", "Plus de haut du corps", "Rien de lourd la veille du club", "Changer un exercice", "Une séance de moins", "Une séance de plus"];
 import { groupBlocks, formatLabel } from "../domain/session-model.js";
 
 const NOTES_PATH = "data/config/forge-week-notes.json";
@@ -127,8 +130,8 @@ function s2() {
         <button class="open" data-open="${se.id}">${S.open === se.id ? "Masquer le contenu" : "Voir le contenu ›"}</button>
         ${S.open === se.id ? preview(se.session) : ""}</span></div>`;
     }).join("")}</div>
-    <div class="ask"><input data-draft placeholder="Une consigne ? Ex. : pas de jambes jeudi" value="${esc(S.draft)}"><button data-ask aria-label="Envoyer">↑</button></div>
-    <p class="hint">Tes séances épinglées (●) restent en place quand le coach refait le squelette.</p>
+    <button class="adjbtn" data-adjust><span aria-hidden="true">✎</span><span><b>Retoucher avec le coach</b><small>une séance, le volume, un jour à éviter… dis-le, il refait le squelette</small></span></button>
+    <p class="hint">Pour déplacer une séance toi-même, touche-la dans la grille. Tes séances épinglées (●) restent en place quand le coach refait le squelette.</p>
     <div class="foot"><button class="sec2" data-step1>‹ Ma semaine</button><button class="main" data-validate>Valider</button></div>`;
 }
 function shortName(n) {
@@ -279,14 +282,16 @@ async function onClick(ev) {
       S.msg = ok ? `${se.name} déplacée et épinglée (●).` : `${se.name} va contre une règle à cet endroit (trop près du match ou jour de club). Gardée parce que tu l'as choisie.`;
       keepLocal(); return paint();
     }
-    if (d.ask !== undefined) {
-      const text = S.draft.trim();
-      if (!text) return;
-      el.disabled = true;
+    if (d.adjust !== undefined) {
       const pinned = Object.entries(S.pins).map(([id, k]) => { const se = S.sessions.find((x) => x.id === id); const [di, s] = k.split("|"); return se ? `${se.name} épinglée ${dayShort(S.week[di].date).toLowerCase()}. ${s === "m" ? "midi" : "soir"}` : null; }).filter(Boolean);
-      await S.ctx.repo.postMessage(`[Affiner Forge ${S.monday}] ${text}${pinned.length ? ` (À garder : ${pinned.join(", ")}.)` : ""}`, localStamp());
-      S.draft = ""; S.msg = "C'est noté : le coach retouche le squelette. Actualise dans quelques minutes."; S.pending = S.pending || null;
-      return paint();
+      const targets = S.sessions.filter((x) => S.P[x.id]).sort((a, b) => S.P[a.id].localeCompare(S.P[b.id])).map((se) => { const [di, s] = S.P[se.id].split("|"); return `${dayShort(S.week[di].date)} ${s === "m" ? "midi" : "soir"} · ${shortName(se.name)}`; });
+      return openAdjust({ title: "Retoucher le squelette", lede: "Choisis la ou les séances concernées, touche ce que tu veux changer, ou dis-le avec tes mots.",
+        targets, chips: ADJUST_WEEK, keep: pinned, send: "Envoyer au coach",
+        onSend: async (text) => {
+          await S.ctx.repo.postMessage(`[Affiner Forge ${S.monday}] ${text}${pinned.length ? ` (À garder : ${pinned.join(", ")}.)` : ""}`, localStamp());
+          S.ctx.invalidate("conversation");
+          S.msg = "C'est noté : le coach retouche le squelette. Tu reçois une notification quand c'est prêt."; paint();
+        } });
     }
     if (d.validate !== undefined) return await validate(el);
     // Semaines types
