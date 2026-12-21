@@ -203,3 +203,21 @@ export function startAdjustments(list, feel, zones = []) {
   }
   return { exercises, changes };
 }
+
+/**
+ * Libellé du format d'un bloc, lu sur son premier exercice (format + block_meta, voir prompts/forge-skeleton.md),
+ * pour `count` exercices. null pour un exercice seul au format standard.
+ */
+export function formatLabel(first, count) {
+  const m = first.block_meta || {};
+  const parts = [];
+  if (BLOCK_FORMATS.has(first.format)) {
+    if (first.format === "emom") parts.push("EMOM", m.rounds ? `${m.rounds} × ${m.round_seconds || 60} s` : null);
+    else if (first.format === "amrap") parts.push("AMRAP", m.duration_min ? `${m.duration_min} min` : null);
+    else if (first.format === "for_time") parts.push("For time", m.rounds ? `${m.rounds} tours` : null, m.duration_min ? `limite ${m.duration_min} min` : null);
+    else parts.push(first.format === "circuit" ? "Circuit" : "Bloc", m.rounds ? `${m.rounds} tours` : null, m.rest_seconds ? `${m.rest_seconds} s de repos` : null);
+    if (count > 1) parts.push(`${count} stations`);
+    return parts.filter(Boolean).join(" · ");
+  }
+  return count > 1 ? `Superset · ${count} exercices enchaînés` : null;
+}

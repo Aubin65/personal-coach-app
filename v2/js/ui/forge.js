@@ -10,6 +10,7 @@ import { TEMPLATES_PATH } from "../ctx.js";
 import { WEEK_SLOTS } from "./semaine.js";
 import { currentBlock } from "./today.js";
 import { esc, flash } from "./common.js";
+import { groupBlocks, formatLabel } from "../domain/session-model.js";
 
 const NOTES_PATH = "data/config/forge-week-notes.json";
 const TOOLS = [["club", "Club", "entraînement, le soir"], ["match", "Match", "toute la journée"], ["p", "Pris", "perso, boulot"], ["l", "Libre", "effacer"]];
@@ -67,6 +68,27 @@ function objCard() {
   return `<div class="objs"><button class="oh" data-objopen><span><b>Objectifs du bloc ${esc(S.block.label)}</b><small>${obj.length} objectifs · ${S.objOpen ? "masquer" : "voir"}</small></span><span>${S.objOpen ? "−" : "+"}</span></button>
     ${S.objOpen ? obj.map((o, i) => `<div class="ob"><span class="t">${esc(o.text.split(" (")[0])}</span><span class="src">${S.sessions.filter((se) => S.P[se.id] && objectiveTags(se, obj).includes(i)).length} séance(s)</span></div>`).join("") : ""}</div>`;
 }
+// Aperçu d'une séance proposée : les blocs tels qu'ils se feront (circuit, superset…), et pour chaque exercice
+// la raison donnée par le coach (`why`, sinon ses notes).
+function preview(session) {
+  const ex = session.exercises || [];
+  return `<div class="prev">${groupBlocks(ex).map((b) => {
+    const head = formatLabel(ex[b.items[0]], b.items.length);
+    const items = b.items.map((i) => {
+      const e = ex[i], why = e.why || e.notes;
+      return `<div class="pe"><div class="pl"><b>${esc(e.name)}</b><span>${esc(plannedText(e))}</span></div>${why ? `<small>${esc(why)}</small>` : ""}</div>`;
+    }).join("");
+    return head ? `<div class="pb"><div class="ph">${esc(head)}</div>${items}</div>` : items;
+  }).join("")}</div>`;
+}
+// Sous-titre d'une case du squelette : le format marquant de la séance, sinon son nombre d'exercices (pas de durée).
+function sessionHint(session) {
+  const ex = session.exercises || [];
+  const block = groupBlocks(ex).find((b) => b.kind === "circuit") || groupBlocks(ex).find((b) => b.kind === "superset");
+  if (block) return block.kind === "circuit" ? `avec ${(formatLabel(ex[block.items[0]], 1) || "circuit").split(" · ")[0].toLowerCase()}` : "avec supersets";
+  return `${ex.length} exercice${ex.length > 1 ? "s" : ""}`;
+}
+
 function waiting() {
   return `<div class="top"><div class="eyebrow">Forge · semaine du ${ddmm(S.monday)}</div><h1>Squelette</h1></div>${prog(2)}
     <div class="load"><div class="spin"></div><p>Le coach place tes séances…</p><small>En général quelques minutes. Tu peux quitter l'app : la proposition t'attendra ici.</small></div>
@@ -81,7 +103,7 @@ function s2() {
     if (day.m === "match") return `<div class="day">${dn(S.week, i)}<div class="cell match wide"><b>Match</b><small>${esc(day.match ? day.match.opponent : "")}</small></div></div>`;
     return `<div class="day">${dn(S.week, i)}${["m", "s"].map((s) => {
       const k = `${i}|${s}`, se = at[k];
-      if (se) return `<button class="cell sess ${se.kind}${S.sel === se.id ? " sel" : ""}${S.pins[se.id] ? " pin" : ""}" data-pick="${se.id}"><b>${esc(shortName(se.name))}</b><small>50-60 min</small></button>`;
+      if (se) return `<button class="cell sess ${se.kind}${S.sel === se.id ? " sel" : ""}${S.pins[se.id] ? " pin" : ""}" data-pick="${se.id}"><b>${esc(shortName(se.name))}</b><small>${esc(sessionHint(se.session))}</small></button>`;
       if (day[s] === "club") return `<div class="cell fix"><b>Club</b><small>entraînement</small></div>`;
       if (day[s] === "p") return `<div class="cell pris">pris</div>`;
       if (selSe) return `<button class="cell target" data-drop="${k}"><b>Ici</b><small>${slotAllowed(S.week, selSe, i, s) ? "possible" : "contre une règle"}</small></button>`;
@@ -90,7 +112,7 @@ function s2() {
   }).join("");
   const order = S.sessions.filter((x) => P[x.id]).sort((a, b) => P[a.id].localeCompare(P[b.id]));
   const missing = S.sessions.filter((x) => !P[x.id]);
-  const msg = S.msg || `${order.length} séance${order.length > 1 ? "s" : ""} de 50-60 min placée${order.length > 1 ? "s" : ""}${missing.length ? `. Pas de place pour : ${missing.map((m) => m.name).join(", ")}. Libère un créneau.` : ". Chacune sert un objectif du bloc, c'est expliqué dessous."}`;
+  const msg = S.msg || `${order.length} séance${order.length > 1 ? "s" : ""} placée${order.length > 1 ? "s" : ""}${missing.length ? `. Pas de place pour : ${missing.map((m) => m.name).join(", ")}. Libère un créneau.` : ". Chacune sert un objectif du bloc, c'est expliqué dessous."}`;
   return `<div class="top"><div class="eyebrow">Forge · semaine du ${ddmm(S.monday)}</div><h1>Ton squelette</h1></div>${prog(2)}
     <div class="coach${missing.length || S.warn ? " warn" : ""}"><span class="av">C</span><p>${esc(msg)}${S.pending.rationale ? `<br><small class="rat${S.ratOpen ? " open" : ""}">${esc(S.pending.rationale)}</small><button class="lnk" data-rat>${S.ratOpen ? "Moins" : "Pourquoi ?"}</button>` : ""}</p></div>
     ${objCard()}
@@ -102,7 +124,7 @@ function s2() {
       const tags = objectiveTags(se, S.objectives).map((i) => `<em>${esc(S.objectives[i].text.split(" (")[0].split(" : ")[0])}</em>`).join("");
       return `<div class="wy"><span class="d">${dayShort(S.week[d].date)} ${s === "m" ? "midi" : "soir"}</span><span><b>${esc(se.name)}</b><span class="tags">${tags}</span>${esc(slotReason(S.week, se, P[se.id], { pinned: !!S.pins[se.id] }))}
         <button class="open" data-open="${se.id}">${S.open === se.id ? "Masquer le contenu" : "Voir le contenu ›"}</button>
-        ${S.open === se.id ? `<ul>${(se.session.exercises || []).map((e) => `<li>${esc(e.name)} · ${esc(plannedText(e))}</li>`).join("")}</ul>` : ""}</span></div>`;
+        ${S.open === se.id ? preview(se.session) : ""}</span></div>`;
     }).join("")}</div>
     <div class="ask"><input data-draft placeholder="Une consigne ? Ex. : pas de jambes jeudi" value="${esc(S.draft)}"><button data-ask aria-label="Envoyer">↑</button></div>
     <p class="hint">Tes séances épinglées (●) restent en place quand le coach refait le squelette.</p>
@@ -173,7 +195,10 @@ function startPolling() {
 }
 
 export async function render(view, ctx, [sub]) {
-  const monday = (S && S.monday && S.ctx === ctx) ? S.monday : addDays(mondayOf(ctx.today), 7);
+  // forge/<date> ouvre la semaine de cette date (depuis l'onglet Semaine) ; sinon la dernière ouverte, ou la suivante.
+  const asked = /^\d{4}-\d{2}-\d{2}$/.test(sub || "") ? mondayOf(sub) : null;
+  const monday = asked || ((S && S.monday && S.ctx === ctx) ? S.monday : addDays(mondayOf(ctx.today), 7));
+  if (asked) sub = undefined;
   const [cfg, played, summary, notes, weekSlotsAll] = await Promise.all([ctx.templates(), ctx.played(), ctx.summary(), ctx.repo.readJSON(NOTES_PATH, {}), ctx.repo.readJSON(WEEK_SLOTS, {})]);
   const block = currentBlock(summary, monday) || currentBlock(summary, ctx.today);
   S = { ctx, view, monday, cfg: structuredClone(cfg), played, block, objectives: block ? block.objectives || [] : [], notesAll: notes, weekSlotsAll, tool: "club", envies: [], consigne: "", draft: "", sel: null, open: null, objOpen: false, msg: null, warn: false, pins: {}, screen: sub === "type" ? "type" : "s1" };

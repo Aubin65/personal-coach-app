@@ -1,7 +1,7 @@
 // Aujourd'hui (DA D · cadran ; états validés dans Saisies le 21/12).
 import { dayState, blockTrail } from "../domain/today.js";
 import { addDays, daysBetween, longDate, ddmm, dayShort } from "../domain/dates.js";
-import { groupBlocks } from "../domain/session-model.js";
+import { groupBlocks, formatLabel } from "../domain/session-model.js";
 import { plannedText, sessionChanges } from "../domain/proposal.js";
 import { esc, kg, proposalHTML, flash } from "./common.js";
 
@@ -78,9 +78,8 @@ function exerciseLines(session, max = 8) {
   for (const b of groupBlocks(ex)) {
     if (b.kind === "circuit") {
       const first = ex[b.items[0]];
-      const meta = first.block_meta || {};
-      const label = first.format === "amrap" ? `AMRAP ${meta.duration_min || ""} min` : first.format === "emom" ? `EMOM ${meta.rounds || ""} tours` : `Circuit ${meta.rounds ? `${meta.rounds} tours` : ""}`;
-      lines.push(`<div class="li"><span>${esc(label.trim())}</span><span class="p">${b.items.length} stations</span></div>`);
+      const [label, ...rest] = formatLabel(first, b.items.length).split(" · ");
+      lines.push(`<div class="li"><span>${esc(label)}</span><span class="p">${esc(rest.join(" · "))}</span></div>`);
       continue;
     }
     b.items.forEach((i, k) => lines.push(`<div class="li${b.kind === "superset" && k > 0 ? " ss" : ""}"><span>${esc(ex[i].name)}</span><span class="p">${esc(plannedText(ex[i]))}</span></div>`));
