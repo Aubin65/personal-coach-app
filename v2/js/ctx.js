@@ -2,7 +2,10 @@
 // puis gardées jusqu'à la prochaine écriture (invalidate).
 import { createRepo } from "./data/repo.js";
 import { playedFixtures, activeTemplate } from "./domain/week-template.js";
+import { clubDays } from "./domain/today.js";
 import { todayISO, mondayOf } from "./domain/dates.js";
+
+export const WEEK_SLOTS = "data/config/week-slots.json";
 
 export const TEMPLATES_PATH = "data/config/week-templates.json";
 export const DEFAULT_TEMPLATES = {
@@ -32,6 +35,9 @@ export function createCtx(client, { mock = false } = {}) {
     invalidate(...keys) { if (!keys.length) memo.clear(); else keys.forEach((k) => [...memo.keys()].filter((m) => m.startsWith(k)).forEach((m) => memo.delete(m))); },
     summary: () => once("summary", () => repo.readJSON("data/app/summary.json", {})),
     club: () => once("club", () => repo.readJSON("data/config/club-training.json", { weekdays: [3] })),
+    weekSlots: () => once("slots", () => repo.readJSON(WEEK_SLOTS, {})),
+    /** Jours de club de la semaine en cours, créneaux posés dans Semaine ou la Forge compris. */
+    async clubWeek() { const [club, slots] = await Promise.all([ctx.club(), ctx.weekSlots().catch(() => ({}))]); return clubDays(club, (slots || {})[mondayOf(ctx.today)]); },
     fixtures: () => once("fixtures", () => repo.fixtures()),
     async played() {
       return once("played", async () => {
@@ -41,9 +47,12 @@ export function createCtx(client, { mock = false } = {}) {
     },
     templates: () => once("templates", () => repo.readJSON(TEMPLATES_PATH, DEFAULT_TEMPLATES)),
     async template(date) { return activeTemplate(await ctx.templates(), date); },
+    cap: () => once("cap", () => repo.readJSON("data/config/cap.json", {})),
     alerts: () => once("alerts", () => repo.readJSON("data/alerts/active.json", [])),
     conversation: () => once("conversation", () => repo.conversation()),
     pending: () => once("pending", () => repo.pendingProposals()),
+    drafts: null, // posés par main.js : saisies gardées sur le téléphone, navigation
+    nav: null,
     session: (date) => once(`session:${date}`, () => repo.session(date)),
     week: (monday = mondayOf(ctx.today)) => once(`session:week:${monday}`, async () => {
       const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${monday}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });

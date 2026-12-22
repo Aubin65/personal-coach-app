@@ -2,6 +2,7 @@
 // squelette qu'il écrit (data/training/app-log/pending/<lundi>.json, format de
 // prompts/forge-skeleton.md) et semaine à écrire une fois validée.
 import { dayLong, ddmm } from "./dates.js";
+import { sessionStage } from "./session-model.js";
 import { placeSessions, bestSlotOnDay, slotAllowed } from "./placement.js";
 
 const CELL = { l: "libre", p: "pris", club: "entraînement club" };
@@ -96,6 +97,20 @@ export function weekToWrite(week, sessions, placement) {
     if (out[day.date]) continue;
     if (day.match) out[day.date] = { date: day.date, type: "rugby", name: "Match", exercises: [], notes: `${day.match.opponent}` };
     else if (day.m === "club" || day.s === "club") out[day.date] = { date: day.date, type: "rugby", name: "Entraînement club", exercises: [] };
+  }
+  return out;
+}
+
+/**
+ * Ce que la validation écrit, retire et laisse : une séance commencée ou faite n'est jamais touchée.
+ * days : [{ date, session }] de la semaine telle qu'elle est aujourd'hui.
+ */
+export function validationPlan(write, days) {
+  const out = { write: { ...write }, remove: [], kept: [] };
+  for (const { date, session } of days) {
+    if (!session) continue;
+    if (sessionStage(session) !== "prevue") { if (out.write[date]) { delete out.write[date]; out.kept.push(date); } }
+    else if (!out.write[date] && session.type !== "repos") out.remove.push(date);
   }
   return out;
 }

@@ -28,9 +28,14 @@ async function cacheGet(key) {
   try { const c = await caches.open(CACHE); const r = await c.match(`https://cache.local/${key}`); return r ? r.json() : undefined; } catch { return undefined; }
 }
 
+// Réseau trop faible (salle en sous-sol) : au bout d'un moment on abandonne, et la lecture prend la copie du téléphone.
+const READ_MS = 9000, WRITE_MS = 25000;
+const within = (ms) => (AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+
 async function request(path, options = {}) {
   const isRead = !options.method || options.method === "GET";
   return fetch(`${API}/repos/${REPO}/contents/${encPath(path)}`, {
+    ...within(isRead ? READ_MS : WRITE_MS),
     ...(isRead ? { cache: "no-cache" } : {}),
     ...options,
     headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json", ...(options.headers || {}) },
@@ -67,13 +72,8 @@ export function githubClient() {
       cachePut(`${dir}/`, out);
       return out;
     },
-    async put(path, content, message, sha = null, retry = true) {
+    async put(path, content, message, sha = null) {
       const res = await request(path, { method: "PUT", body: JSON.stringify({ message, content: b64encode(content), ...(sha ? { sha } : {}) }) });
-      if ((res.status === 409 || res.status === 422) && retry) {
-        // Le fichier a bougé entre-temps (le coach vient d'écrire) : on reprend le sha courant.
-        const cur = await client.get(path);
-        return client.put(path, content, message, cur ? cur.sha : null, false);
-      }
       if (!res.ok) throw await httpError(res, "écrivant", path);
       return res.json();
     },
@@ -83,6 +83,7 @@ export function githubClient() {
     },
     async dispatch(workflow) {
       const res = await fetch(`${API}/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
+        ...within(WRITE_MS),
         method: "POST",
         headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" },
         body: JSON.stringify({ ref: "main" }),
@@ -94,7 +95,7 @@ export function githubClient() {
 }
 
 export async function verifyToken(token) {
-  const res = await fetch(`${API}/repos/${REPO}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
+  const res = await fetch(`${API}/repos/${REPO}`, { ...within(READ_MS), headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
   if (!res.ok) return false;
   const data = await res.json();
   return !!(data.permissions && data.permissions.push);

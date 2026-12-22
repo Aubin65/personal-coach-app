@@ -5,11 +5,11 @@ import { dayState } from "../domain/today.js";
 import { sessionChanges } from "../domain/proposal.js";
 import { addDays, longDate, ddmm, localStamp } from "../domain/dates.js";
 import { phrase } from "./today.js";
-import { esc, flash, proposalHTML } from "./common.js";
+import { esc, flash, flashError, proposalHTML, backButton, ICON } from "./common.js";
 
 const POLL_MS = 15000;
 const POLL_MAX = 20; // ~5 min
-const SUGG = ["Comment je récupère ?", "Adapte ma séance de demain", "J'ai une gêne", "Je n'ai que 40 min"];
+const SUGG = ["Comment je récupère ?", "Adapte ma séance de demain", "Adapte ma semaine", "J'ai une gêne"];
 let S = null;
 let timer = null;
 
@@ -31,7 +31,7 @@ async function proposalCards(ctx, pending) {
     }
     if (p.kind === "forge") {
       return `<div class="prop"><div class="h">Le coach propose</div><div class="t">Squelette de la semaine du ${ddmm(p.monday)}</div>
-        <div class="why">${esc(String(p.rationale || "").split(/(?<=\.)\s/)[0])}</div><div class="acts" style="grid-template-columns:1fr"><button class="yes" data-nav="forge">Ouvrir dans la Forge</button></div></div>`;
+        <div class="why">${esc(String(p.rationale || "").split(/(?<=\.)\s/)[0])}</div><div class="acts" style="grid-template-columns:1fr"><button class="yes" data-nav="forge/${p.monday}">Ouvrir dans la Forge</button></div></div>`;
     }
     const lines = p.text.split("\n").filter((l) => l.trim() && !l.startsWith("#")).slice(0, 4).map((l) => ["+", l.replace(/[*|_`]/g, "").trim()]);
     return proposalHTML({ title: `Planning de la semaine du ${ddmm(p.monday)}`, diff: lines }, { id: i, state: S.done[i] });
@@ -49,7 +49,7 @@ function fil() {
   const last = S.conv.slice(-2);
   return `<div class="top"><div><div class="eyebrow">${esc(longDate(S.ctx.today))}</div><h1>Coach</h1></div></div>
     <div class="today"><div class="eyebrow">Aujourd'hui</div><p>${esc(S.phrase)}</p>
-      ${S.why.length ? `<button class="why" data-why>${S.whyOpen ? "Masquer" : "Pourquoi ? ›"}</button>${S.whyOpen ? `<ul class="more">${S.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}` : ""}</div>
+      ${S.why.length ? `<button class="why" data-why>${S.whyOpen ? "Masquer" : "Pourquoi ?"}</button>${S.whyOpen ? `<ul class="more">${S.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}` : ""}</div>
     ${S.cards.length ? `<div class="sec">À valider</div><div class="feedp">${S.cards.join("")}</div>` : ""}
     ${S.alerts.length ? `<div class="sec">Le coach a remarqué</div>${S.alerts.map(noticeHTML).join("")}` : ""}
     <div class="sec">Conversation</div>
@@ -57,7 +57,7 @@ function fil() {
     <button class="openchat" data-nav="coach/chat">Ouvrir la conversation</button>`;
 }
 
-function chat() {
+function thread() {
   const items = [];
   let day = "";
   for (const m of S.conv.slice(-60)) {
@@ -65,30 +65,43 @@ function chat() {
     if (d && d !== day) { items.push(`<div class="when">${esc(whenLabel(m.at))}</div>`); day = d; }
     items.push(msgHTML(m));
   }
-  return `<div class="top"><div><button class="back" data-nav="coach">‹ Coach</button><div class="eyebrow" style="margin-top:10px">Répond en quelques minutes</div><h1>Conversation</h1></div></div>
-    <div class="chat chatpad">${items.join("")}${typing() ? `<div class="typing">Le coach écrit…</div>` : ""}</div>
-    <div class="composer"><div class="sugg">${SUGG.map((s) => `<button data-sugg="${esc(s)}">${esc(s)}</button>`).join("")}</div>
-      ${S.chatCtx ? `<div class="ctxchip">À propos de : ${esc(S.chatCtx.label)}<button data-noctx aria-label="Retirer le contexte">✕</button></div>` : ""}
-      <div class="inrow"><input data-draft placeholder="Écris au coach…" value="${esc(S.draft)}" enterkeyhint="send"><button data-mic aria-label="Dicter">🎙</button><button class="send" data-send aria-label="Envoyer">↑</button></div></div>`;
+  return `${items.join("") || '<p class="none">Pose ta première question, le coach connaît ton programme.</p>'}${typing() ? `<div class="typing">Le coach écrit…</div>` : ""}`;
 }
+const ctxChip = () => (S.chatCtx ? `<div class="ctxchip">À propos de : ${esc(S.chatCtx.label)}<button data-noctx aria-label="Retirer le contexte">${ICON.close}</button></div>` : "");
+function chat() {
+  return `<div class="top chathead">${backButton("Coach", 'data-nav="coach"')}<div><h1>Conversation</h1><small>répond en quelques minutes</small></div></div>
+    <div class="chat">${thread()}</div>
+    <div class="composer"><div class="sugg">${SUGG.map((s) => `<button data-sugg="${esc(s)}">${esc(s)}</button>`).join("")}</div><div data-ctxslot>${ctxChip()}</div>
+      <div class="inrow"><textarea data-draft rows="1" placeholder="Écris au coach…" aria-label="Message au coach">${esc(S.draft)}</textarea><button data-mic aria-label="Dicter">${ICON.mic}</button><button class="send" data-send aria-label="Envoyer">${ICON.send}</button></div></div>`;
+}
+/** Le champ grandit avec le texte, jusqu'à six lignes environ. */
+function grow(el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight + 2, 150)}px`; }
+const toBottom = () => { S.view.scrollTop = S.view.scrollHeight; };
 
 function paint() {
-  const keep = document.activeElement && document.activeElement.matches("[data-draft]");
-  S.view.innerHTML = S.mode === "chat" ? chat() : fil();
-  // Conversation : pas de barre d'onglets (comme une messagerie), la zone de texte se pose en bas.
-  document.body.classList.toggle("chat-open", S.mode === "chat");
-  if (S.mode === "chat") {
-    const input = S.view.querySelector("[data-draft]");
-    if (keep) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
-    if (S.scroll) { window.scrollTo(0, document.body.scrollHeight); S.scroll = false; }
+  if (S.mode !== "chat") { S.view.innerHTML = fil(); return; }
+  const input = S.view.querySelector("[data-draft]");
+  if (!input) S.view.innerHTML = chat();
+  else {
+    // Le champ reste en place : le remplacer fermerait le clavier pendant qu'on écrit.
+    S.view.querySelector(".chat").innerHTML = thread();
+    S.view.querySelector("[data-ctxslot]").innerHTML = ctxChip();
+    if (input.value !== S.draft) { input.value = S.draft; grow(input); }
   }
+  if (S.scroll) { toBottom(); S.scroll = false; }
+}
+export function mounted() {
+  if (!S || S.mode !== "chat") return;
+  const input = S.view.querySelector("[data-draft]");
+  if (input && S.draft) grow(input);
+  toBottom();
 }
 
 async function load(ctx) {
   const today = ctx.today;
   const [conv, pending, alerts, session, tomorrowSession, club, played, summary] = await Promise.all([
     ctx.conversation(), ctx.pending().catch(() => []), ctx.alerts().catch(() => []),
-    ctx.session(today), ctx.session(addDays(today, 1)), ctx.club(), ctx.played(), ctx.summary(),
+    ctx.session(today).then((s) => ctx.drafts.latest(today, s)), ctx.session(addDays(today, 1)), ctx.clubWeek(), ctx.played(), ctx.summary(),
   ]);
   const state = dayState({ date: today, session, club, fixtures: played });
   const tomorrow = { date: addDays(today, 1), session: tomorrowSession, match: played.find((f) => f.date === addDays(today, 1)) || null };
@@ -107,7 +120,7 @@ function poll() {
     if (!S || ++n > POLL_MAX) return clearInterval(timer);
     S.ctx.invalidate("conversation", "pending");
     const conv = await S.ctx.conversation().catch(() => null);
-    if (!conv || conv.length === S.conv.length) return;
+    if (!S || !conv || conv.length <= S.conv.length) return; // rien de neuf, ou copie pas encore à jour
     S.conv = conv; S.scroll = true;
     if (!waitingReply(conv)) {
       clearInterval(timer);
@@ -122,6 +135,7 @@ function poll() {
 async function send(text) {
   const body = text.trim();
   if (!body) return;
+  const st = S, chatCtx = S.chatCtx;
   const full = S.chatCtx ? `${S.chatCtx.prefix} ${body}` : body;
   const at = localStamp();
   S.conv = [...S.conv, { role: "user", text: full, at }];
@@ -129,21 +143,32 @@ async function send(text) {
   sessionStorage.removeItem("cap_coach_ctx");
   paint();
   try {
-    const out = await S.ctx.repo.postMessage(full, at);
-    S.ctx.invalidate("conversation");
+    const out = await st.ctx.repo.postMessage(full, at);
+    st.ctx.invalidate("conversation");
     if (!out.dispatched) flash("Message gardé. Le coach le lira au prochain passage automatique.", { warn: true, ms: 5000 });
-    poll();
-  } catch (err) { flash(`Pas envoyé : ${err.message}`, { warn: true }); }
+    if (S === st) poll();
+  } catch (err) {
+    // Le texte revient dans le champ : rien à retaper.
+    st.conv = st.conv.filter((m) => m.at !== at || m.text !== full);
+    st.draft = st.draft ? `${body}\n${st.draft}` : body; st.chatCtx = chatCtx;
+    if (S === st) paint();
+    flashError(err, "Pas envoyé");
+  }
 }
 
 export async function render(view, ctx, [mode]) {
   const chatCtx = JSON.parse(sessionStorage.getItem("cap_coach_ctx") || "null");
-  S = { ctx, view, mode: mode === "chat" || chatCtx ? "chat" : "fil", draft: "", chatCtx, whyOpen: false, done: {}, scroll: true, ...(await load(ctx)) };
-  S.cards = await proposalCards(ctx, S.pending);
+  const data = await load(ctx);
+  if (view.stale) return;
+  const st = (S = { ctx, view, mode: mode === "chat" || chatCtx ? "chat" : "fil", draft: "", chatCtx, whyOpen: false, done: {}, scroll: true, cards: [], ...data });
+  st.cards = await proposalCards(ctx, st.pending);
+  if (view.stale) return;
   if (chatCtx && mode !== "chat") history.replaceState(null, "", "#coach/chat");
   view.onclick = onClick;
-  view.oninput = (ev) => { if (ev.target.matches("[data-draft]")) S.draft = ev.target.value; };
-  view.onkeydown = (ev) => { if (ev.key === "Enter" && ev.target.matches("[data-draft]")) { ev.preventDefault(); send(S.draft); } };
+  view.oninput = (ev) => { if (ev.target.matches("[data-draft]")) { S.draft = ev.target.value; grow(ev.target); } };
+  // Au clavier d'ordinateur, Entrée envoie ; sur le téléphone, elle va à la ligne.
+  const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  view.onkeydown = (ev) => { if (desktop && ev.key === "Enter" && !ev.shiftKey && ev.target.matches("[data-draft]")) { ev.preventDefault(); send(S.draft); } };
   paint();
   if (waitingReply(S.conv)) poll();
 }
@@ -154,7 +179,7 @@ async function onClick(ev) {
   const d = el.dataset;
   if (d.why !== undefined) { S.whyOpen = !S.whyOpen; return paint(); }
   if (d.send !== undefined) return send(S.draft);
-  if (d.sugg) { S.draft = d.sugg; paint(); S.view.querySelector("[data-draft]").focus(); return; }
+  if (d.sugg) { const input = S.view.querySelector("[data-draft]"); S.draft = input.value = d.sugg; grow(input); input.focus(); return; }
   if (d.noctx !== undefined) { S.chatCtx = null; sessionStorage.removeItem("cap_coach_ctx"); return paint(); }
   if (d.mic !== undefined) return dictate();
   if (d.quick) {
@@ -162,6 +187,7 @@ async function onClick(ev) {
     const a = S.alerts[Number(i)];
     S.mode = "chat";
     history.replaceState(null, "", "#coach/chat");
+    S.ctx.nav.tabs(false);
     return send(`[Suivi alerte ${a.id}] ${k === "ok" ? "Ça va bien, aucun signe depuis." : "J'ai encore des signes."}`);
   }
   if (d.pok || d.pno) {
@@ -173,7 +199,7 @@ async function onClick(ev) {
       S.done[i] = d.pok ? "ok" : "no";
       S.cards = await proposalCards(S.ctx, S.pending);
       paint();
-    } catch (err) { flash(`Échec : ${err.message}`, { warn: true }); el.disabled = false; }
+    } catch (err) { flashError(err); el.disabled = false; }
   }
 }
 

@@ -6,14 +6,17 @@
 import { blockOverview, fromDraft, fromProposal, toSections, blockMarkdown, mergeMarkdown, weekForm, withWeeks,
   retoucheText, etapeLine, etapeReached, nextLabel, defaultForms, FORMS, FORM_LABEL, kg } from "../domain/block.js";
 import { ddmm, longDate, localStamp } from "../domain/dates.js";
-import { esc, flash } from "./common.js";
+import { esc, flash, flashError, backButton, ICON } from "./common.js";
 import { openAdjust } from "./adjust.js";
 
 const ADJUST_BLOCK = ["Cible plus prudente", "Cible plus ambitieuse", "Plus de vitesse", "Plus de conditionnement", "Moins de jambes", "Plus de haut du corps", "Bloc plus court", "Une semaine allégée de plus"];
 
-const n = (v) => Number(String(v).replace(",", "."));
+/** Champ vide : pas de valeur (NaN), surtout pas 0. */
+const n = (v) => (String(v).trim() === "" ? NaN : Number(String(v).replace(",", ".")));
+const shown = (v) => (v != null && v !== "" && Number.isFinite(Number(v)) ? kg(v) : "");
+const etapeOK = (e) => !!e && !!e.exercise && Number.isFinite(e.start) && Number.isFinite(e.target);
 const pctOf = (b, got) => (b.etape && got != null && b.etape.target !== b.etape.start ? Math.round(((got - b.etape.start) / (b.etape.target - b.etape.start)) * 100) : null);
-const head = (title, eyebrow, back = "progres") => `<div class="top"><div><button class="back" data-nav="${back}">‹ ${back === "progres" ? "Progrès" : "Blocs"}</button><div class="eyebrow" style="margin-top:10px">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div></div>`;
+const head = (title, eyebrow, back = "progres") => `<div class="top"><div>${backButton(back === "progres" ? "Progrès" : "Blocs", `data-nav="${back}"`)}<div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div></div>`;
 
 async function load(ctx) {
   const [entries, summary] = await Promise.all([ctx.blocks(), ctx.summary().catch(() => ({}))]);
@@ -23,7 +26,7 @@ async function load(ctx) {
 /** Carte « Préparer le bloc Bn » (Blocs, Aujourd'hui, Semaine). */
 export function prepareCard(o, cls = "blocta") {
   const prev = o.current || o.past[0];
-  return `<button class="${cls}" data-nav="blocs/preparer"><span>Préparer le bloc ${esc(o.nextLabel)}<small>${prev ? `le coach fait le bilan de ${esc(prev.label)} et propose la suite` : "le coach propose ton prochain bloc"}</small></span><span aria-hidden="true">›</span></button>`;
+  return `<button class="${cls}" data-nav="blocs/preparer"><span>Préparer le bloc ${esc(o.nextLabel)}<small>${prev ? `le coach fait le bilan de ${esc(prev.label)} et propose la suite` : "le coach propose ton prochain bloc"}</small></span><span aria-hidden="true">${ICON.chev}</span></button>`;
 }
 
 function weeksRow(b, today) {
@@ -37,7 +40,7 @@ function curCard(b, summary, today) {
   const wk = weekForm(b, today);
   const status = wk ? `S${wk.n}/${b.weeks} · ${ddmm(b.start)} → ${ddmm(b.end)}` : `démarre le ${ddmm(b.start)}`;
   const etape = b.etape ? `<div class="k">Étape</div><div class="step"><b>${esc(b.etape.exercise)}</b><span class="num">${kg(got ?? b.etape.start)}<small> / ${kg(b.etape.target)} kg</small></span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, p ?? 0))}%"></i></div>` : `<div class="k">Étape</div><p class="none">Pas d'étape chiffrée : ajoute-la en retouchant le bloc.</p>`;
-  const objs = b.objectifs.length ? `<div class="k">Objectifs</div><div class="objs">${b.objectifs.map((o) => `<em>${esc(o)}</em>`).join("")}</div>` : "";
+  const objs = b.objectifs.length ? `<div class="k">Objectifs</div><ul class="objl">${b.objectifs.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : "";
   const last = b.retouches.at(-1);
   return `<section class="cur"><div class="hd"><b>Bloc ${esc(b.label)} · ${wk ? "en cours" : "à venir"}</b><span>${status}</span></div>${etape}${objs}
     <div class="k">Semaines</div>${weeksRow(b, today)}
@@ -70,11 +73,11 @@ function home({ o, summary }, today) {
   all.today = today;
   const rows = o.past.map((b) => {
     const got = etapeReached(b, summary);
-    return `<button class="rowx" data-nav="blocs/${esc(b.label)}"><span class="t">Bloc ${esc(b.label)} ${badge(pctOf(b, got))}<small>${b.etape ? `${esc(b.etape.exercise)} · ` : ""}${ddmm(b.start)} → ${ddmm(b.end)}</small></span><span class="k num">${got != null ? `${kg(got)} kg` : "—"}</span><span class="chev">›</span></button>`;
+    return `<button class="rowx" data-nav="blocs/${esc(b.label)}"><span class="t">Bloc ${esc(b.label)} ${badge(pctOf(b, got))}<small>${b.etape ? `${esc(b.etape.exercise)} · ` : ""}${ddmm(b.start)} → ${ddmm(b.end)}</small></span><span class="k num">${got != null ? `${kg(got)} kg` : "—"}</span><span class="chev">${ICON.chev}</span></button>`;
   }).join("");
   return head("Blocs", "Progrès") + `<p class="lede">Le bloc en cours, modifiable à tout moment, et ton évolution d'un bloc à l'autre.</p>
     ${active ? curCard(active, summary, today) : `<div class="pad"><div class="card"><b>Pas de bloc en cours.</b><p class="help">Prépare le suivant avec le coach.</p></div></div>`}
-    ${o.current && o.upcoming ? `<button class="rowx upnext" data-nav="blocs/retouche/${esc(o.upcoming.label)}"><span class="t">Bloc ${esc(o.upcoming.label)} validé<small>démarre le ${ddmm(o.upcoming.start)} · touche pour le retoucher</small></span><span class="k"></span><span class="chev">›</span></button>` : ""}
+    ${o.current && o.upcoming ? `<button class="rowx upnext" data-nav="blocs/retouche/${esc(o.upcoming.label)}"><span class="t">Bloc ${esc(o.upcoming.label)} validé<small>démarre le ${ddmm(o.upcoming.start)} · touche pour le retoucher</small></span><span class="k"></span><span class="chev">${ICON.chev}</span></button>` : ""}
     ${o.prepare ? prepareCard(o) : ""}
     <div class="sec">Ton évolution <small>étape atteinte, bloc par bloc</small></div><div class="pad">${chart(all, summary)}</div>
     ${rows ? `<div class="sec">Blocs précédents</div><div class="rows">${rows}</div>` : ""}`;
@@ -105,6 +108,14 @@ async function pastPage(ctx, { o, summary }, label) {
 
 /* ---------- Formulaire (préparer / retoucher) ---------- */
 let F = null;
+const newForm = (x) => ({ ...x, fresh: { objectifs: "", genes: "" } });
+/** Un objectif ou une gêne écrits mais pas « ajoutés » comptent quand même. */
+function takeFresh() {
+  for (const k of ["objectifs", "genes"]) {
+    const v = F.fresh[k].trim();
+    if (v && !(k === "objectifs" && F.b.objectifs.length >= 2)) { F.b[k].push(v); F.fresh[k] = ""; }
+  }
+}
 
 function form(today) {
   const b = F.b, wk = F.isNext ? null : weekForm(b, today);
@@ -113,23 +124,23 @@ function form(today) {
   const intro = F.isNext ? coachIntro() : `<div class="coach"><span class="av">C</span><p>Ce que tu changes s'applique tout de suite et dès la prochaine Forge de la semaine. Le coach est prévenu et te dit si quelque chose coince.</p></div>`;
   return head(F.isNext ? `Bloc ${b.label}` : `Retoucher ${b.label}`, F.isNext ? `Forge de bloc · début ${longDate(b.start)}` : wk ? `Bloc ${b.label} en cours · S${wk.n}/${b.weeks}` : `Bloc ${b.label} à venir`, "blocs") + intro + `
     <div class="sec">Durée</div>
-    <div class="field"><div class="chips">${[3, 4, 5, 6].map((w) => `<button class="${b.weeks === w ? "on" : ""}" data-weeks="${w}" ${w <= nowIdx ? "disabled" : ""}>${w} semaines</button>`).join("")}</div><div class="help">Du ${ddmm(b.start)} au ${ddmm(b.end)}.</div></div>
+    <div class="field"><div class="chips">${[3, 4, 5, 6].map((w) => `<button class="${b.weeks === w ? "on" : ""}" data-weeks="${w}" ${w <= nowIdx ? "disabled" : ""}>${w} sem.</button>`).join("")}</div><div class="help">Du ${ddmm(b.start)} au ${ddmm(b.end)}.</div></div>
     <div class="sec">Étape <small>une seule, chiffrée</small></div>
     <div class="field"><input class="ex" data-f="exercise" value="${esc(e.exercise)}" placeholder="Exercice (ex. Back Squat)">
-      <div class="stepf"><label>Départ<input class="v num" data-f="start" inputmode="decimal" value="${esc(kg(e.start))}"></label><span class="arr">→</span><label>Cible<input class="v num" data-f="target" inputmode="decimal" value="${esc(kg(e.target))}"></label><span class="u">kg</span></div>
+      <div class="stepf"><label>Départ<input class="v num" data-f="start" inputmode="decimal" value="${esc(shown(e.start))}"></label><span class="arr">→</span><label>Cible<input class="v num" data-f="target" inputmode="decimal" value="${esc(shown(e.target))}"></label><span class="u">kg</span></div>
       <div class="help">C'est elle qui s'affiche sur le cadran d'Aujourd'hui.</div></div>
     <div class="sec">Objectifs secondaires <small>${b.objectifs.length > 2 ? `${b.objectifs.length} · ancien bloc` : `${b.objectifs.length}/2`}</small></div>
     <div class="field">${b.objectifs.map((o, i) => `<div class="ob"><span>${esc(o)}</span><button data-rm="objectifs" data-i="${i}" aria-label="Retirer">×</button></div>`).join("")}
-      ${b.objectifs.length < 2 ? `<div class="addrow"><input data-new="objectifs" placeholder="Ex. Sprint 10 m sous 1,80 s"><button data-add="objectifs">Ajouter</button></div>` : `<p class="help">Deux au plus : retire-en un pour en ajouter.</p>`}</div>
+      ${b.objectifs.length < 2 ? `<div class="addrow"><input data-new="objectifs" value="${esc(F.fresh.objectifs)}" placeholder="Ex. Sprint 10 m sous 1,80 s"><button data-add="objectifs">Ajouter</button></div>` : `<p class="help">Deux au plus : retire-en un pour en ajouter.</p>`}</div>
     <div class="sec">Gênes à ménager</div>
     <div class="field">${b.genes.map((g, i) => `<div class="ob"><span>${esc(g)}</span><button data-rm="genes" data-i="${i}" aria-label="Retirer">×</button></div>`).join("")}
-      <div class="addrow"><input data-new="genes" placeholder="Ex. Lombaires : pas de flexion chargée"><button data-add="genes">Ajouter</button></div></div>
+      <div class="addrow"><input data-new="genes" value="${esc(F.fresh.genes)}" placeholder="Ex. Lombaires : pas de flexion chargée"><button data-add="genes">Ajouter</button></div></div>
     <div class="sec">Forme des semaines <small>touche pour changer</small></div>
     <div class="field"><div class="wf" style="--n:${b.weeks}">${b.semaines.map((f, i) => `<button class="${f}${i < nowIdx ? " past" : ""}" data-wf="${i}" ${i < nowIdx ? "disabled" : ""}><b>S${i + 1}</b>${FORM_LABEL[f]}</button>`).join("")}</div>
       <div class="help">La Forge de la semaine s'appuie dessus : une semaine allégée baisse le volume, une semaine test place le test.</div></div>
     <div class="sec">Test de fin de bloc</div>
     <div class="field"><input data-f="test" value="${esc(b.test)}" placeholder="Ex. Back Squat 3RM, fin de S4"></div>
-    ${F.isNext ? `<button class="adjbtn" data-refine><span aria-hidden="true">✎</span><span><b>Retoucher avec le coach</b><small>il refait sa proposition et garde ce que tu as changé ici</small></span></button>`
+    ${F.isNext ? `<button class="adjbtn" data-refine><span aria-hidden="true">${ICON.pen}</span><span><b>Retoucher avec le coach</b><small>il refait sa proposition et garde ce que tu as changé ici</small></span></button>`
       : b.retouches.length ? `<div class="sec">Retouches</div><div class="hist">${b.retouches.map((r) => `<div><b>${ddmm(r.at)}</b> · ${esc(r.text)}</div>`).join("")}</div>` : ""}
     <div class="foot"><button class="sec2" data-nav="blocs">Annuler</button><button class="main" data-save>${F.isNext ? `Valider le bloc ${esc(b.label)}` : "Enregistrer"}</button></div>`;
 }
@@ -156,7 +167,7 @@ function requestText(o, prev, consigne, current) {
     : `[Forge bloc ${o.nextLabel}] Prépare le bloc ${o.nextLabel} (début ${longDate(o.nextStart)}). Fais d'abord le bilan de ${prev ? prev.label : "mon dernier bloc"}, puis une proposition structurée (\`bilan\` et \`proposal\`) : durée, UNE étape chiffrée, au plus 2 objectifs secondaires, gênes à ménager, forme de chaque semaine, test de fin de bloc.${consigne ? ` Consigne : ${consigne}` : ""}`;
   return base;
 }
-const summaryLine = (b) => [`${b.weeks} semaines`, etapeLine(b.etape), ...b.objectifs, ...b.genes.map((g) => `gêne : ${g}`), `semaines : ${b.semaines.map((f, i) => `S${i + 1} ${FORM_LABEL[f].toLowerCase()}`).join(", ")}`, b.test && `test : ${b.test}`].filter(Boolean).join(" ; ");
+const summaryLine = (b) => [`${b.weeks} semaines`, etapeOK(b.etape) && etapeLine(b.etape), ...b.objectifs, ...b.genes.map((g) => `gêne : ${g}`), `semaines : ${b.semaines.map((f, i) => `S${i + 1} ${FORM_LABEL[f].toLowerCase()}`).join(", ")}`, b.test && `test : ${b.test}`].filter(Boolean).join(" ; ");
 
 function selfProposal(o, summary) {
   const prev = o.current || o.past[0];
@@ -170,6 +181,7 @@ const proposalFresh = (draft, coach) => coach && coach.proposal && (!draft || !d
 export async function render(view, ctx, params) {
   const [sub, subLabel] = params;
   const d = await load(ctx);
+  if (view.stale) return;
   const { o } = d;
   const prev = o.current || o.past[0];
   const paint = (html) => { view.innerHTML = html; };
@@ -177,7 +189,7 @@ export async function render(view, ctx, params) {
   if (sub === "retouche") {
     const b = [o.current, o.upcoming].find((x) => x && (!subLabel || x.label === subLabel));
     if (!b) { location.hash = "blocs"; return; }
-    if (!F || F.isNext || F.b.label !== b.label) F = { isNext: false, b: structuredClone(b), before: b };
+    if (!F || F.isNext || F.b.label !== b.label) F = newForm({ isNext: false, b: structuredClone(b), before: b });
     paint(form(ctx.today));
   } else if (sub === "preparer") {
     if (o.upcoming) { flash(`Bloc ${o.upcoming.label} déjà validé : retouche-le depuis Blocs.`); location.hash = "blocs"; return; }
@@ -185,7 +197,7 @@ export async function render(view, ctx, params) {
     const draft = entry && entry.draft;
     const coach = await ctx.repo.blockCoach(o.nextLabel).catch(() => null);
     if (!F || !F.isNext || F.b.label !== o.nextLabel) F = null;
-    if (!F && proposalFresh(draft, coach)) F = { isNext: true, coach, b: fromProposal(o.nextLabel, o.nextStart, coach.proposal) };
+    if (!F && proposalFresh(draft, coach)) F = newForm({ isNext: true, coach, b: fromProposal(o.nextLabel, o.nextStart, coach.proposal) });
     if (F) paint(form(ctx.today));
     else paint(waitPage(o, prev, !!(draft && draft.requested_at)));
   } else if (sub) {
@@ -198,16 +210,17 @@ export async function render(view, ctx, params) {
   const stamp = () => localStamp();
   view.oninput = (ev) => {
     const el = ev.target;
+    if (F && el.dataset.new) { F.fresh[el.dataset.new] = el.value; return; }
     if (!F || !el.dataset.f) return;
     const f = el.dataset.f;
     if (f === "test") { F.b.test = el.value.trim(); return; }
-    F.b.etape = { ...(F.b.etape || { exercise: "", start: 0, target: 0 }) };
+    F.b.etape = { ...(F.b.etape || { exercise: "", start: NaN, target: NaN }) };
     F.b.etape[f] = f === "exercise" ? el.value.trim() : n(el.value);
   };
   view.onclick = async (ev) => {
     const el = ev.target.closest("button");
     if (!el || el.disabled) return;
-    if (el.dataset.self !== undefined) { F = { isNext: true, coach: null, b: selfProposal(o, d.summary) }; return paint(form(ctx.today)); }
+    if (el.dataset.self !== undefined) { F = newForm({ isNext: true, coach: null, b: selfProposal(o, d.summary) }); return paint(form(ctx.today)); }
     const request = async (consigne) => {
       const text = requestText(o, prev, consigne), at = stamp();
       {
@@ -222,7 +235,7 @@ export async function render(view, ctx, params) {
     };
     if (el.dataset.request !== undefined) {
       el.disabled = true;
-      try { return await request(""); } catch (err) { el.disabled = false; return flash(`Envoi impossible : ${err.message}`, { warn: true }); }
+      try { return await request(""); } catch (err) { el.disabled = false; return flashError(err, "Pas envoyé"); }
     }
     if (el.dataset.consigne !== undefined) {
       return openAdjust({ title: `Consigne pour ${o.nextLabel}`, lede: "Le coach en tient compte dans son bilan et sa proposition.", chips: ADJUST_BLOCK, placeholder: "Ex. : vise plutôt 110 kg, et allège la semaine du match du 10/01.", send: "Demander la proposition", onSend: request });
@@ -232,10 +245,8 @@ export async function render(view, ctx, params) {
     if (el.dataset.weeks) { F.b = withWeeks(b, Number(el.dataset.weeks)); return paint(form(ctx.today)); }
     if (el.dataset.rm) { b[el.dataset.rm].splice(Number(el.dataset.i), 1); return paint(form(ctx.today)); }
     if (el.dataset.add) {
-      const v = (view.querySelector(`[data-new="${el.dataset.add}"]`)?.value || "").trim();
-      if (!v) return;
-      if (el.dataset.add === "objectifs" && b.objectifs.length >= 2) return;
-      b[el.dataset.add].push(v);
+      if (!F.fresh[el.dataset.add].trim()) return;
+      takeFresh();
       return paint(form(ctx.today));
     }
     if (el.dataset.wf) { const i = Number(el.dataset.wf); b.semaines[i] = FORMS[(FORMS.indexOf(b.semaines[i]) + 1) % FORMS.length]; return paint(form(ctx.today)); }
@@ -255,7 +266,8 @@ export async function render(view, ctx, params) {
       } });
     }
     if (el.dataset.save !== undefined) {
-      if (!b.etape || !b.etape.exercise || !Number.isFinite(b.etape.start) || !Number.isFinite(b.etape.target)) return flash("Il faut une étape chiffrée : exercice, départ et cible.", { warn: true });
+      takeFresh();
+      if (!etapeOK(b.etape)) return flash("Il faut une étape chiffrée : exercice, départ et cible.", { warn: true });
       el.disabled = true;
       const at = stamp();
       try {
@@ -272,7 +284,7 @@ export async function render(view, ctx, params) {
           await ctx.repo.postMessage(`[Bloc ${b.label} retouché] ${text}`, at).catch(() => null);
           flash(`Bloc ${b.label} mis à jour. Le coach est prévenu ; la prochaine Forge en tient compte.`, { ms: 4500 });
         }
-      } catch (err) { el.disabled = false; return flash(`Enregistrement impossible : ${err.message}`, { warn: true }); }
+      } catch (err) { el.disabled = false; return flashError(err, "Pas enregistré"); }
       F = null;
       ctx.invalidate("blocks", "conversation");
       if (location.hash === "#blocs") render(view, ctx, []); else location.hash = "blocs";

@@ -17,7 +17,9 @@ export function memoryClient(files = {}, { fallback } = {}) {
       }
       return null;
     },
-    async put(path, content, message) {
+    async put(path, content, message, sha0) {
+      // Comme GitHub : écrire avec un sha dépassé est refusé.
+      if (sha0 && store.get(path) != null && sha0 !== shas.get(path)) throw Object.assign(new Error(`409 : ${path}`), { status: 409 });
       store.set(path, content); shas.set(path, sha());
       client.writes.push({ path, message });
       const dir = path.slice(0, path.lastIndexOf("/")), name = path.slice(path.lastIndexOf("/") + 1);

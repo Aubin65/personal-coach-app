@@ -3,7 +3,7 @@
 // bips (pas de vibration sur iPhone), écran gardé allumé, état gardé dans le
 // téléphone : on peut fermer, verrouiller, revenir, le temps a continué.
 import { startChrono, pauseChrono, resumeChrono, chronoStatus, chronoElapsed, lapChrono, addRound, addRest, skipRest, chronoResult, roundStart } from "../domain/chrono.js";
-import { esc } from "./common.js";
+import { esc, ICON } from "./common.js";
 
 const KEY = (k) => `cap_chrono_${k}`;
 const COUNTDOWN_MS = 3000;
@@ -38,7 +38,9 @@ export function openChrono({ key, title, label, plan, stations = [], last = "", 
   let extra = c ? c.extra || 0 : 0, lock = null, lastBeep = null, timer = null;
   document.querySelector(".chr-layer")?.remove();
   const layer = document.createElement("div");
-  layer.className = "chr-layer";
+  layer.className = "chr-layer layer";
+  layer.innerHTML = `<div class="chr"><div class="chr-top"><div><div class="eyebrow">${esc(title)}</div><div class="fmt">${esc(label.replace(/ · \d+ stations$/, ""))}</div></div>
+      <button class="chr-x" data-close aria-label="Fermer">${ICON.close}</button></div><div data-body></div><div data-ctl></div><p class="chr-note" data-note></p></div>`;
   document.getElementById("app").appendChild(layer);
 
   const keep = () => { if (c) localStorage.setItem(KEY(key), JSON.stringify(c)); else localStorage.removeItem(KEY(key)); };
@@ -46,6 +48,7 @@ export function openChrono({ key, title, label, plan, stations = [], last = "", 
   const onVis = () => { if (document.visibilityState === "visible") { wake(); paint(); } };
   document.addEventListener("visibilitychange", onVis);
   const close = () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVis); try { lock?.release(); } catch {} layer.remove(); };
+  layer.close = close;
 
   const pips = (n, done, cur) => (n ? `<div class="chr-pips">${Array.from({ length: Math.min(n, 30) }, (_, i) => `<i class="${i < done ? "on" : i === done && cur ? "cur" : ""}"></i>`).join("")}</div>` : "");
   const stationList = (hi = -1) => stations.length ? `<div class="chr-st">${stations.map(([n, p], i) => `<div class="${i === hi ? "hi" : ""}"><span>${esc(n)}</span><span>${esc(p)}</span></div>`).join("")}</div>` : "";
@@ -112,7 +115,7 @@ export function openChrono({ key, title, label, plan, stations = [], last = "", 
     if (st.phase === "fini") return `<div class="chr-ctl"><button class="side txt" data-reset>Refaire</button><button class="main" data-save>Enregistrer<small>dans la séance</small></button></div>`;
     if (st.el < 0) return `<div class="chr-ctl one"><button class="main stop" data-reset>Annuler</button></div>`;
     const paused = st.phase === "pause";
-    const side = st.phase === "repos" ? `<button class="side" data-more>+15</button>` : `<button class="side" data-pause aria-label="${paused ? "Reprendre" : "Pause"}">${paused ? "▶" : "❚❚"}</button>`;
+    const side = st.phase === "repos" ? `<button class="side" data-more>+15</button>` : `<button class="side" data-pause aria-label="${paused ? "Reprendre" : "Pause"}">${paused ? ICON.play : ICON.pause}</button>`;
     if (paused) return `<div class="chr-ctl">${side}<button class="main" data-pause>Reprendre</button></div>`;
     if (p.mode === "amrap") return `<div class="chr-ctl">${side}<button class="main" data-round>+1 tour<small>les répétitions en plus, à la fin</small></button></div>`;
     if (p.mode === "emom") return `<div class="chr-ctl one"><button class="main stop" data-pause>Pause</button></div>`;
@@ -121,13 +124,14 @@ export function openChrono({ key, title, label, plan, stations = [], last = "", 
     return `<div class="chr-ctl">${side}<button class="main" data-lap>Tour ${st.round} fait<small>${lastRound ? "dernier tour" : p.mode === "circuit" && p.rest_s ? `puis ${p.rest_s} s de repos` : "touche n'importe où dans ce bouton"}</small></button></div>`;
   }
 
+  // N'écrit que ce qui change : un bouton remplacé pendant qu'on appuie dessus perdrait l'appui.
+  const shown = {};
+  function put(sel, html) { if (shown[sel] === html) return; shown[sel] = html; layer.querySelector(sel).innerHTML = html; }
   function paint() {
     const now = Date.now();
-    layer.innerHTML = `<div class="chr"><div class="chr-top"><div><div class="eyebrow">${esc(title)}</div><div class="fmt">${esc(label)}</div></div>
-        <button class="chr-x" data-close aria-label="Fermer">×</button></div>
-      ${c ? body(now) : `<div class="chr-big"><div class="t">${c === null && plan.mode === "amrap" ? fmt(plan.dur_s) : plan.mode === "emom" ? fmt(plan.int_s) : "00:00"}</div><div class="sub">${esc(intro())}</div></div>${stationList()}`}
-      ${controls(now)}
-      ${c && chronoStatus(c, now).phase !== "fini" ? `<p class="chr-note">Le temps continue si tu fermes ou verrouilles le téléphone. Écran gardé allumé ; bips si le téléphone n'est pas en silencieux.</p>` : ""}</div>`;
+    put("[data-body]", c ? body(now) : `<div class="chr-big"><div class="t">${c === null && plan.mode === "amrap" ? fmt(plan.dur_s) : plan.mode === "emom" ? fmt(plan.int_s) : "00:00"}</div><div class="sub">${esc(intro())}</div></div>${stationList()}`);
+    put("[data-ctl]", controls(now));
+    put("[data-note]", c && chronoStatus(c, now).phase !== "fini" ? "Le temps continue si tu fermes ou verrouilles le téléphone. Écran gardé allumé ; bips si le téléphone n'est pas en silencieux." : "");
   }
   function intro() {
     const p = plan;

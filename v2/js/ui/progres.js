@@ -3,9 +3,8 @@
 // #progres/ex/<nom>, #progres/sec/<id>, #progres/force, #progres/reglages.
 import { liftTrend, best4RM, recoveryRow, bodyRow, healthRow } from "../domain/progress.js";
 import { addDays, ddmm, dayShort } from "../domain/dates.js";
-import { currentBlock, blockLabel } from "./today.js";
-import { esc, kg } from "./common.js";
-import { applyTheme } from "../main.js";
+import { currentBlock, blockLabel, liftProgress } from "../domain/today.js";
+import { esc, kg, flash, flashError, backButton, ICON } from "./common.js";
 import { pushState, enablePush, disablePush } from "../data/push.js";
 
 const REFS = [
@@ -18,26 +17,25 @@ const REFS = [
 const RANGES = [["bloc", "Bloc"], ["3m", "3 mois"], ["saison", "Saison"]];
 let range = "bloc";
 
-const head = (title, eyebrow, back) => `<div class="top"><div>${back ? `<button class="back" data-nav="${back}">‹ ${back === "progres" ? "Progrès" : "Retour"}</button>` : ""}<div class="eyebrow"${back ? ' style="margin-top:10px"' : ""}>${esc(eyebrow)}</div><h1>${esc(title)}</h1></div>${back ? "" : `<button class="icon" data-nav="progres/reglages" aria-label="Réglages">⚙</button>`}</div>`;
+const head = (title, eyebrow, back) => `<div class="top"><div>${back ? backButton(back === "progres" ? "Progrès" : "Retour", `data-nav="${back}"`) : ""}<div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div>${back ? "" : `<button class="icon" data-nav="progres/reglages" aria-label="Réglages">${ICON.gear}</button>`}</div>`;
 const recentHTML = (r) => r.map(({ dir, text }) => `<span class="recent ${dir === "warn" ? "down" : dir}"><b>${dir === "up" ? "↑" : dir === "down" ? "↓" : dir === "warn" ? "!" : "="}</b>${esc(text)}</span>`).join("");
 const pct = (a, b) => Math.max(0, Math.min(100, Math.round((a / b) * 100)));
 const loadsOf = (e) => String(e.load ?? "").split("-").map((x) => parseFloat(String(x).replace(",", "."))).filter(Number.isFinite);
 const bestLoad = (e) => { const l = loadsOf(e); return l.length ? Math.max(...l) : null; };
 
-function etapeCard(block, summary) {
-  if (!block) return `<div class="card etape"><div class="eyebrow">Étape</div><h2>Pas de bloc en cours</h2></div>`;
+function etapeCard(block, summary, today) {
+  if (!block) return `<div class="card etape"><div class="eyebrow">Étape</div><h2>Pas de bloc en cours</h2><div class="more">Voir les blocs ${ICON.chev}</div></div>`;
   const hist = summary.exercise_history || {};
   const rows = (block.objectives || []).map((o) => {
     const text = o.text.split(" (")[0];
     if (o.kind === "lift" && o.target) {
-      const cur = Math.max(o.current || 0, ...(hist[o.exercise] || []).filter((e) => e.date >= block.start).map(bestLoad).filter((x) => x != null));
-      const p = o.target > o.start ? pct(cur - o.start, o.target - o.start) : 100;
+      const { current: cur, pct: p } = liftProgress(o, hist, block.start);
       return `<div class="jal"><span>${esc(o.exercise)} à ${kg(o.target)} kg</span><b class="${p >= 100 ? "ok" : ""}">${p >= 100 ? `✓ ${kg(cur)} kg` : `${kg(cur)} / ${kg(o.target)} kg`}</b><div class="bar"><i style="width:${p}%"></i></div></div>`;
     }
     return `<div class="jal"><span>${esc(text)}</span></div>`;
   }).join("");
-  const weekTxt = block.week ? `S${block.week}/${block.weeks} · fin ${ddmm(block.end)}` : `fin ${ddmm(block.end)}`;
-  return `<div class="card etape"><div class="eyebrow">Étape · bloc ${esc(block.label)}</div><h2>${block.week === block.weeks ? "Dernière semaine du bloc" : `Semaine ${block.week || "—"} du bloc`} <small>${weekTxt}</small></h2>${rows}</div>`;
+  const weekTxt = block.week && today <= block.end ? `S${block.week}/${block.weeks} · fin ${ddmm(block.end)}` : `fin ${ddmm(block.end)}`;
+  return `<div class="card etape"><div class="eyebrow">Étape · bloc ${esc(block.label)}</div><h2>${today > block.end ? "Bloc terminé" : block.week === block.weeks ? "Dernière semaine du bloc" : `Semaine ${block.week || "—"} du bloc`} <small>${weekTxt}</small></h2>${rows}<div class="more">Retoucher le bloc, voir les précédents ${ICON.chev}</div></div>`;
 }
 
 function refRows(summary, targets, today) {
@@ -91,9 +89,9 @@ function home(d, today) {
     ["histo", "Historique", historyRow(d.summary, d.block)],
   ];
   const refHTML = refs.map((e) => `<button class="refrow" data-nav="progres/ex/${encodeURIComponent(e.name)}"><span>${esc(e.name)}<small>${esc(e.last)}</small></span><span class="tr ${e.dir}">${e.dir === "up" ? "↑ " : ""}${esc(e.trend)}<small>${esc(e.sub)}</small></span></button>`).join("");
-  const force = `<div class="rowx static"><button class="t" data-nav="progres/force" style="text-align:left">Force<small>${squat.rm ? `4RM squat ${kg(squat.rm)} kg` : "4RM squat —"}${squat.target ? ` · cible ${squat.target}` : ""}</small></button><span class="k num">${squat.rm ? `${kg(squat.rm)} kg` : "—"}<small>squat 4RM</small></span><button class="chev" data-nav="progres/force">›</button></div><div class="refs">${refHTML}</div>`;
-  return head("Progrès", d.block ? blockLabel(d.block) : "Progrès") + `<div class="pad"><div class="etape-link" data-nav="blocs" role="button">${etapeCard(d.block, d.summary)}<p class="help" style="margin:6px 2px 0">Blocs : retoucher le bloc en cours, voir les précédents ›</p></div></div><div class="sec">Sections</div>
-    <div class="rows">${force}${rows.map(([id, t, r]) => `<button class="rowx" data-nav="${id === "histo" ? "blocs" : `progres/sec/${id}`}"><span class="t">${t}${recentHTML(r.recent)}</span><span class="k num ${r.tone}">${esc(r.key)}<small>${esc(r.keySub)}</small></span><span class="chev">›</span></button>`).join("")}</div>
+  const force = `<div class="rowx static"><button class="t" data-nav="progres/force" style="text-align:left">Force<small>${squat.rm ? `4RM squat ${kg(squat.rm)} kg` : "4RM squat —"}${squat.target ? ` · cible ${squat.target}` : ""}</small></button><span class="k num">${squat.rm ? `${kg(squat.rm)} kg` : "—"}<small>squat 4RM</small></span><button class="chev" data-nav="progres/force" aria-label="Force, le détail">${ICON.chev}</button></div><div class="refs">${refHTML}</div>`;
+  return head("Progrès", d.block ? blockLabel(d.block, today) : "Progrès") + `<div class="pad"><div class="etape-link" data-nav="blocs" role="button">${etapeCard(d.block, d.summary, today)}</div></div><div class="sec">Sections</div>
+    <div class="rows">${force}${rows.map(([id, t, r]) => `<button class="rowx" data-nav="${id === "histo" ? "blocs" : `progres/sec/${id}`}"><span class="t">${t}${recentHTML(r.recent)}</span><span class="k num ${r.tone}">${esc(r.key)}<small>${esc(r.keySub)}</small></span><span class="chev">${ICON.chev}</span></button>`).join("")}</div>
     <p class="help" style="margin:8px 18px 0">Progrès récents : sur les trois dernières semaines.</p>`;
 }
 
@@ -179,11 +177,14 @@ function secPage(d, id, today) {
   return head(title, "Section", "progres") + `<div class="set">${rows.filter(Boolean).join("") || r1("Rien pour l'instant", "")}</div>`;
 }
 
-function reglages() {
-  const pref = localStorage.getItem("cap_theme") || "auto";
-  const opt = (k, l) => `<button class="${pref === k ? "on" : ""}" data-theme="${k}">${l}</button>`;
-  return head("Réglages", "Sillage", "progres") + `<div class="set"><div><span>Thème</span><small></small></div><div class="chips" style="padding:0 0 12px">${opt("auto", "Auto · salle le soir")}${opt("jour", "Jour")}${opt("salle", "Salle")}</div></div>
-    <div class="set"><button data-nav="forge/type">Semaines types<small>saison, intersaison ›</small></button><button data-nav="forge">Forge<small>préparer une semaine ›</small></button></div>
+const CLUB_PATH = "data/config/club-training.json";
+const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const themeChips = () => { const pref = localStorage.getItem("cap_theme") || "auto"; return [["auto", "Auto"], ["jour", "Jour"], ["salle", "Salle"]].map(([k, l]) => `<button class="${pref === k ? "on" : ""}" data-theme="${k}" aria-pressed="${pref === k}">${l}</button>`).join(""); };
+const dayChips = (club) => DAYS.map((l, i) => { const on = (club.weekdays || []).includes(i + 1); return `<button class="${on ? "on" : ""}" data-club="${i + 1}" aria-pressed="${on}">${l}</button>`; }).join("");
+function reglages(club) {
+  return head("Réglages", "Sillage", "progres") + `<div class="set block"><b>Thème</b><small>Auto : sombre le soir et pendant la séance.</small><div class="seg" data-themes>${themeChips()}</div></div>
+    <div class="set block"><b>Entraînement club</b><small>Ces jours-là, l'app te propose de noter ton entraînement.</small><div class="days7" data-clubs>${dayChips(club)}</div></div>
+    <div class="set"><button data-nav="forge/type">Semaines types<small>saison, intersaison ${ICON.chev}</small></button><button data-nav="blocs">Blocs<small>en cours, précédents ${ICON.chev}</small></button></div>
     <div class="set" data-push-row><div><span>Notifications</span><small>…</small></div></div>
     <div class="set"><button data-logout>Se déconnecter de GitHub<small>sur ce téléphone</small></button></div>`;
 }
@@ -191,7 +192,9 @@ function reglages() {
 export async function render(view, ctx, params) {
   const [kind, arg] = params;
   const d = await data(ctx);
-  const html = kind === "ex" ? exPage(d, arg, ctx.today) : kind === "force" ? forcePage(d, ctx.today) : kind === "sec" ? secPage(d, arg, ctx.today) : kind === "reglages" ? reglages() : home(d, ctx.today);
+  let club = kind === "reglages" ? await ctx.club() : null;
+  if (view.stale) return;
+  const html = kind === "ex" ? exPage(d, arg, ctx.today) : kind === "force" ? forcePage(d, ctx.today) : kind === "sec" ? secPage(d, arg, ctx.today) : kind === "reglages" ? reglages(club) : home(d, ctx.today);
   view.innerHTML = html;
   const pushRow = async () => {
     const row = view.querySelector("[data-push-row]");
@@ -208,12 +211,20 @@ export async function render(view, ctx, params) {
     if (el.dataset.push) {
       el.disabled = true;
       try { if (el.dataset.push === "on") await enablePush(ctx.repo); else await disablePush(ctx.repo); }
-      catch (err) { alert(`Notifications : ${err.message}`); }
+      catch (err) { flashError(err, "Notifications"); }
       return pushRow();
     }
     if (el.dataset.range) { range = el.dataset.range; view.innerHTML = exPage(d, arg, ctx.today); }
-    if (el.dataset.theme) { localStorage.setItem("cap_theme", el.dataset.theme); applyTheme("progres"); view.innerHTML = reglages(); }
-    if (el.dataset.ask) { sessionStorage.setItem("cap_coach_ctx", JSON.stringify({ label: el.dataset.ask, prefix: `[Progrès ${el.dataset.ask}]` })); location.hash = "coach"; }
+    if (el.dataset.theme) { localStorage.setItem("cap_theme", el.dataset.theme); ctx.nav.theme("progres"); view.querySelector("[data-themes]").innerHTML = themeChips(); }
+    if (el.dataset.club) {
+      const day = Number(el.dataset.club), had = (club.weekdays || []).includes(day), before = club;
+      const change = (c) => ({ ...c, weekdays: had ? (c.weekdays || []).filter((x) => x !== day) : [...new Set([...(c.weekdays || []), day])].sort() });
+      const show = (c) => { club = c; view.querySelector("[data-clubs]").innerHTML = dayChips(c); };
+      show(change(club));
+      try { await ctx.repo.updateJSON(CLUB_PATH, before, "Sillage : jours d'entraînement club", change); ctx.invalidate("club"); }
+      catch (err) { show({ ...club, weekdays: had ? [...club.weekdays, day].sort() : club.weekdays.filter((x) => x !== day) }); flashError(err, "Jour non enregistré"); }
+    }
+    if (el.dataset.ask) { sessionStorage.setItem("cap_coach_ctx", JSON.stringify({ label: el.dataset.ask, prefix: `[Progrès ${el.dataset.ask}]` })); ctx.nav.go("coach/chat"); }
     if (el.dataset.logout !== undefined && confirm("Se déconnecter ? Il faudra recoller le jeton.")) { localStorage.removeItem("coach_gh_token"); location.reload(); }
   };
 }

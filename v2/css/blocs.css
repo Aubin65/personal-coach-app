@@ -1,9 +1,6 @@
 /* Forge de bloc (prototype/blocs.prototype.html, variante B · Courbe). L'écran hérite de .v-progres. */
-.v-blocs { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
-.v-blocs .lede { color: var(--muted); font-size: 14.5px; line-height: 1.45; margin: 2px 18px 0; }
-.v-blocs .sec { display: flex; justify-content: space-between; align-items: baseline; }
-.v-blocs .sec small { letter-spacing: 0; text-transform: none; font-weight: 400; }
-.v-blocs .note { margin: 10px 18px 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.v-blocs .lede { color: var(--muted); font-size: 14.5px; line-height: 1.45; margin: 2px 16px 0; }
+.v-blocs .note { margin: 10px 16px 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
 
 .v-blocs .cur { margin: 12px 16px 0; padding: 18px 16px 14px; border-radius: 24px; background: var(--dial); color: var(--dial-ink); }
 .v-blocs .cur .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -21,17 +18,16 @@
 .v-blocs .cur .objs em { font-style: normal; font-size: 12.5px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.1); }
 .v-blocs .weeks { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 4px; margin-top: 8px; }
 .v-blocs .weeks div { border-radius: 10px; padding: 7px 2px; text-align: center; font-size: 11.5px; line-height: 1.25; background: rgba(255,255,255,.07); overflow: hidden; text-overflow: ellipsis; }
-.v-blocs .weeks div b { display: block; font: 600 11px var(--mono); opacity: .6; }
+.v-blocs .weeks div b { display: block; font: 600 11px var(--mono); }
 .v-blocs .weeks div.now { background: var(--accent); color: #10110f; }
-.v-blocs .weeks div.past { opacity: .55; }
+.v-blocs .weeks div.past { color: #a3a298; }
 .v-blocs .cur .acts { display: flex; gap: 8px; margin-top: 14px; }
 .v-blocs .cur .acts button { flex: 1; height: 42px; border-radius: 14px; font: 600 14px var(--sans); background: rgba(255,255,255,.12); color: inherit; }
 .v-blocs .cur .trace { font-size: 12px; opacity: .6; margin-top: 10px; }
 
-.blocta { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 12px 16px 0; padding: 16px 18px; border-radius: 18px; background: var(--accent); color: var(--on-accent); text-align: left; font: 700 17px var(--sans); box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+.blocta { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 12px 16px 0; padding: 16px 18px; border-radius: 18px; background: var(--accent); color: var(--on-accent); text-align: left; font: 700 17px var(--sans); }
 .blocta small { display: block; margin-top: 3px; font: 500 13px var(--sans); opacity: .8; }
 .blocta > span:last-child { font-size: 26px; font-weight: 400; }
-.v-today .blocta, .v-semaine .blocta { width: calc(100% - 36px); margin: 14px 18px 0; }
 
 .v-blocs .chart svg { width: 100%; height: auto; display: block; color: var(--ink); }
 .v-blocs .rows { margin: 0 16px; }
@@ -41,9 +37,6 @@
 .v-blocs .badge.mid { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); }
 .v-blocs .badge.ko { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 
-.v-blocs .coach { margin: 12px 16px 0; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--card); border-radius: 20px; border: 1px solid var(--rule); }
-.v-blocs .coach .av { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font: 700 14px var(--serif); flex: none; }
-.v-blocs .coach p { font-size: 14.5px; line-height: 1.42; }
 .v-blocs .coach ul { margin: 8px 0 0 16px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .v-blocs .coach ul b { color: var(--ink); font-weight: 600; }
 .v-blocs .field { margin: 0 16px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--rule); }
@@ -60,15 +53,15 @@
 .v-blocs .ob { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 14.5px; }
 .v-blocs .ob button { color: var(--muted); font-size: 20px; padding: 0 4px; }
 .v-blocs .addrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
-.v-blocs .addrow button { padding: 0 14px; border-radius: 12px; font: 600 14px var(--sans); color: var(--accent); border: 1px solid var(--rule); }
+.v-blocs .addrow button { padding: 0 14px; border-radius: 12px; font: 600 14px var(--sans); color: var(--accent-ink); border: 1px solid var(--rule); }
 .v-blocs .wf { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 6px; }
 .v-blocs .wf button { border-radius: 12px; padding: 9px 2px; font-size: 12.5px; line-height: 1.25; background: var(--soft); text-align: center; }
-.v-blocs .wf button b { display: block; font: 600 11px var(--mono); color: var(--muted); }
+.v-blocs .wf button b { display: block; font: 600 11px var(--mono); color: inherit; opacity: .8; }
 .v-blocs .wf button.allegee { background: color-mix(in srgb, var(--ok) 14%, var(--soft)); }
 .v-blocs .wf button.montee { background: color-mix(in srgb, var(--accent) 22%, var(--soft)); }
 .v-blocs .wf button.test { background: var(--ink); color: var(--bg); }
 .v-blocs .wf button.test b { color: inherit; opacity: .6; }
-.v-blocs .wf button.past { opacity: .45; }
+.v-blocs .wf button.past { background: transparent; border: 1px solid var(--rule); color: var(--muted); }
 .v-blocs .ask { display: flex; gap: 8px; margin: 12px 16px 0; }
 .v-blocs .ask input { flex: 1; height: 46px; border-radius: 14px; padding: 0 14px; background: var(--card); border: 1px solid var(--rule); font-size: 16px; }
 .v-blocs .ask button { width: 46px; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-size: 18px; font-weight: 700; }
@@ -77,10 +70,6 @@
 .v-blocs .hist { margin: 0 16px; }
 .v-blocs .hist div { font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--rule); color: var(--muted); }
 .v-blocs .hist div b { color: var(--ink); font-weight: 600; }
-.v-blocs .foot { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(71px + env(safe-area-inset-bottom)); z-index: 29; width: 100%; max-width: 420px; display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 10px 16px; background: var(--bar); backdrop-filter: blur(8px); border-top: 1px solid var(--rule); }
-.v-blocs .foot button { height: 52px; border-radius: 16px; font: 700 16px var(--sans); }
-.v-blocs .foot .main { background: var(--accent); color: var(--on-accent); }
-.v-blocs .foot .sec2 { padding: 0 16px; border: 1px solid var(--rule); font-weight: 600; font-size: 14.5px; }
 .v-blocs .res { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule); border-radius: 14px; overflow: hidden; margin-top: 10px; }
 .v-blocs .res > div { background: var(--card); padding: 10px 12px; }
 .v-blocs .res .k { font: 600 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -91,3 +80,16 @@
 .v-blocs .bilan p + p { margin-top: 8px; }
 .v-progres .etape.link { display: block; width: 100%; text-align: left; }
 .v-blocs .rowx.upnext { width: calc(100% - 32px); margin: 10px 16px 0; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--rule); }
+
+.blocta.quiet { background: var(--card); color: var(--ink); border: 1px solid var(--rule); font-size: 15.5px; padding: 14px 16px; border-radius: 20px; }
+.blocta.quiet small { color: var(--muted); opacity: 1; }
+.blocta.quiet > span:last-child { color: var(--muted); font-size: 18px; }
+.v-blocs .objl { list-style: none; margin-top: 6px; font-size: 14px; line-height: 1.4; }
+.v-blocs .objl li { padding: 6px 0 6px 14px; position: relative; }
+.v-blocs .objl li::before { content: ""; position: absolute; left: 0; top: 13px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.v-blocs .chips { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; }
+.v-blocs .chips button { padding: 0; height: 42px; }
+.v-blocs .field input { height: 46px; }
+.v-blocs .ob button { width: 40px; height: 40px; margin: -6px -8px -6px 0; }
+.v-blocs .wf button { min-height: 52px; }
+.v-blocs [data-rm] { flex: 0 0 40px; width: 40px; min-height: 40px; display: grid; place-items: center; }

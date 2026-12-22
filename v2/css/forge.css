@@ -1,18 +1,9 @@
-/* Généré par tools/extract-css.mjs depuis prototype/forge.prototype.html : ne pas éditer à la main. */
-.v-forge .top { padding: calc(58px + env(safe-area-inset-top)) 18px 4px; }
-.v-forge .eyebrow { font: 600 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.v-forge .top h1 { font: 600 28px/1.1 var(--serif); margin-top: 3px; }
-.v-forge .top p { font-size: 14px; color: var(--muted); line-height: 1.4; margin-top: 6px; }
-.v-forge .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 18px 0; }
-.v-forge .steps button { text-align: left; padding: 8px 0 0; border-top: 3px solid var(--rule); font: 600 11.5px var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.v-forge .steps button.on { border-color: var(--accent); color: var(--ink); }
-.v-forge .steps button.done { border-color: var(--ink); color: var(--ink); }
 .v-forge .days { margin: 12px 16px 0; border-radius: 18px; background: var(--card); padding: 0 12px; }
 .v-forge .day { display: grid; grid-template-columns: 54px 1fr 1fr; gap: 6px; align-items: stretch; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .v-forge .day:last-child { border-bottom: 0; }
 .v-forge .dn { font: 600 14px var(--sans); padding-top: 6px; }
 .v-forge .dn small { display: block; font: 400 11.5px var(--mono); color: var(--muted); }
-.v-forge .dn.match { color: var(--accent); }
+.v-forge .dn.match { color: var(--accent-ink); }
 .v-forge .head { display: grid; grid-template-columns: 54px 1fr 1fr; gap: 6px; margin: 12px 28px 0; font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .v-forge .cell { min-height: 52px; border-radius: 12px; padding: 7px 9px; text-align: left; font-size: 12.5px; line-height: 1.3; border: 1.5px solid var(--rule); display: flex; flex-direction: column; justify-content: center; }
 .v-forge .cell b { font: 600 13px var(--sans); }
@@ -29,12 +20,7 @@
 .v-forge .cell.sess.cardio { background: var(--cardio); border-color: var(--cardio); color: #fff; }
 .v-forge .cell.sess.cardio small { color: rgba(255,255,255,.8); }
 .v-forge .cell.sess.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
-.v-forge .cell.sess.pin b::after { content: " ●"; color: var(--accent); font-size: 10px; }
-.v-forge .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 20px 0; font-size: 12px; color: var(--muted); }
-.v-forge .legend span::before { content: ""; display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1.5px solid var(--rule); }
-.v-forge .legend .l-court::before { border: 1.5px dashed var(--accent); }
-.v-forge .legend .l-pris::before { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--muted) 3px 5px); border-color: transparent; }
-.v-forge .legend .l-fix::before { background: var(--fix); border-color: transparent; }
+.v-forge .cell.sess.pin b::after { content: " ●"; color: var(--accent-ink); font-size: 10px; }
 .v-forge .list { margin: 12px 16px 0; border-radius: 18px; background: var(--card); padding: 0 14px; }
 .v-forge .ob { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--rule); }
 .v-forge .ob:last-child { border-bottom: 0; }
@@ -42,24 +28,18 @@
 .v-forge .ob .t small { display: block; font: 400 12.5px var(--sans); color: var(--muted); margin-top: 2px; }
 .v-forge .ob .src { font: 600 11px var(--sans); color: var(--muted); padding: 4px 8px; border-radius: 999px; background: var(--soft); }
 .v-forge .ob .rm { width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--muted); }
-.v-forge .sec { padding: 18px 20px 6px; font: 600 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .v-forge .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 16px; }
 .v-forge .chips button { height: 38px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); font: 600 13.5px var(--sans); }
 .v-forge .chips button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.v-forge .hint { margin: 10px 20px 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 .v-forge .mini { margin: 10px 16px 0; padding: 12px 14px; border-radius: 16px; background: var(--card); }
 .v-forge .mini b { display: block; font: 600 13px var(--sans); margin-bottom: 8px; }
 .v-forge .mini .chips { margin: 0; }
-.v-forge .coach { margin: 12px 16px 0; display: flex; gap: 12px; align-items: flex-start; padding: 13px 15px; background: var(--card); border-radius: 20px; border: 1px solid var(--rule); }
-.v-forge .coach .av { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font: 700 14px var(--serif); flex: none; }
-.v-forge .coach p { font-size: 14.5px; line-height: 1.4; }
-.v-forge .coach.warn { border-color: var(--warn); }
 .v-forge .why { margin: 12px 16px 0; border-radius: 18px; background: var(--card); padding: 4px 14px; }
 .v-forge .wy { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 13.5px; line-height: 1.4; }
 .v-forge .wy:last-child { border-bottom: 0; }
 .v-forge .wy .d { font: 600 12px var(--mono); color: var(--muted); padding-top: 1px; }
 .v-forge .wy b { font-weight: 600; }
-.v-forge .wy .open { display: block; margin-top: 4px; font: 600 12.5px var(--sans); color: var(--accent); }
+.v-forge .wy .open { display: block; margin-top: 4px; font: 600 12.5px var(--sans); color: var(--accent-ink); }
 .v-forge .wy ul { margin: 6px 0 0 16px; color: var(--muted); font-size: 13px; }
 .v-forge .selbar { margin: 10px 16px 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 16%, transparent); display: flex; gap: 8px; align-items: center; font-size: 13.5px; flex-wrap: wrap; }
 .v-forge .selbar span { flex: 1 1 160px; }
@@ -79,12 +59,7 @@
 .v-forge .sum div { display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
 .v-forge .sum div:last-child { border-bottom: 0; }
 .v-forge .sum span:last-child { font: 400 12.5px var(--mono); color: var(--muted); text-align: right; }
-.v-forge .foot { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 20; width: 100%; max-width: 420px; display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--bar); backdrop-filter: blur(8px); border-top: 1px solid var(--rule); }
-.v-forge .foot button { height: 54px; border-radius: 16px; font: 700 16px var(--sans); }
-.v-forge .foot .main { background: var(--accent); color: var(--on-accent); }
-.v-forge .foot .sec2 { padding: 0 16px; border: 1px solid var(--rule); font-weight: 600; font-size: 14.5px; }
-.v-forge .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 30; width: min(390px, calc(100% - 24px)); padding: 12px 14px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.4; }
-.v-forge .prog { margin: 12px 18px 0; display: flex; align-items: center; gap: 10px; font: 600 12px var(--sans); color: var(--muted); }
+.v-forge .prog { margin: 12px 16px 0; display: flex; align-items: center; gap: 10px; font: 600 12px var(--sans); color: var(--muted); }
 .v-forge .prog .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
 .v-forge .prog .bar i { display: block; height: 100%; background: var(--accent); }
 .v-forge .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 16px 0; }
@@ -112,11 +87,10 @@
 .v-forge .wkpick span { text-align: center; font-size: 14px; }
 .v-forge .wkpick small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
 .v-forge .from { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 12px 16px 0; padding: 10px 12px; border-radius: 14px; background: var(--card); font-size: 13px; text-align: left; }
-.v-forge .from span:last-child { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.v-forge .from span:last-child { font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
 .v-forge .diffbar { margin: 10px 16px 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .v-forge .diffbar span { flex: 1 1 100%; }
 .v-forge .diffbar button { height: 32px; padding: 0 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--rule); font: 600 12.5px var(--sans); }
-.v-forge .back { display: inline-flex; align-items: center; height: 32px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--soft); font: 600 13px var(--sans); }
 .v-forge .seg { display: flex; gap: 3px; padding: 3px; margin: 12px 16px 0; border-radius: 12px; background: var(--soft); overflow-x: auto; }
 .v-forge .seg button { flex: 1 0 auto; height: 36px; padding: 0 12px; border-radius: 9px; font: 600 13px var(--sans); color: var(--muted); white-space: nowrap; }
 .v-forge .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -128,3 +102,12 @@
 .v-forge .per span:last-child { font: 400 12.5px var(--mono); color: var(--muted); }
 .v-forge .help2 { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .v-forge .envie { display: block; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--rule); background: var(--bg); font: 400 14px/1.4 var(--sans); color: var(--ink); resize: none; outline: none; }
+
+.v-forge .wkpick { grid-template-columns: 44px 1fr 44px; }
+.v-forge .wkpick button { height: 44px; display: grid; place-items: center; }
+.v-forge .wkpick span b { font-weight: 600; }
+.v-forge .from { padding: 12px 16px; font-size: 14px; line-height: 1.35; }
+.v-forge .chips button, .v-forge .selbar button, .v-forge .diffbar button { min-height: 40px; }
+.v-forge .wy .open { min-height: 36px; font-size: 13.5px; }
+.v-forge .done .kept { margin-top: 8px; color: var(--ink); }
+.v-forge .back { margin-bottom: 12px; }

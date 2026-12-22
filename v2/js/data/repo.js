@@ -14,12 +14,23 @@ export function createRepo(client) {
     if (!f) return fallback;
     try { return JSON.parse(f.content); } catch { return fallback; }
   }
-  async function updateJSON(path, fallback, message, mutate) {
-    const f = await client.get(path);
-    const current = f ? JSON.parse(f.content) : structuredClone(fallback);
-    const next = mutate(current);
-    await client.put(path, JSON.stringify(next, null, 2) + "\n", message, f ? f.sha : null);
-    return next;
+  /**
+   * Lire, modifier, écrire. Si le fichier a bougé entre la lecture et l'écriture (le coach vient d'écrire),
+   * on relit et on rejoue la modification dessus : rien n'est écrasé.
+   */
+  async function rewrite(path, build, message) {
+    for (let left = 3; ; left--) {
+      const f = await client.get(path);
+      const { content, value } = build(f ? f.content : null);
+      try { await client.put(path, content, message, f ? f.sha : null); return value; }
+      catch (err) { if ((err.status !== 409 && err.status !== 422) || left <= 1) throw err; }
+    }
+  }
+  function updateJSON(path, fallback, message, mutate) {
+    return rewrite(path, (old) => {
+      const value = mutate(old != null ? JSON.parse(old) : structuredClone(fallback));
+      return { content: JSON.stringify(value, null, 2) + "\n", value };
+    }, message);
   }
 
   const repo = {
@@ -78,7 +89,11 @@ export function createRepo(client) {
     },
 
     async addPain(date, entry) {
-      return updateJSON(checkinPath(date), { date }, `App : douleur du ${date}`, (c) => ({ ...c, date, pain: [...(c.pain || []), entry] }));
+      return updateJSON(checkinPath(date), { date }, `App : douleur du ${date}`, (c) => {
+        // Même zone, même heure : la même saisie renvoyée après une coupure, pas une deuxième douleur.
+        const pain = c.pain || [];
+        return { ...c, date, pain: pain.some((p) => p.at && p.at === entry.at && p.zone === entry.zone) ? pain : [...pain, entry] };
+      });
     },
 
     async addNote(text, stamp) {
@@ -128,9 +143,7 @@ export function createRepo(client) {
       return updateJSON(`data/blocks/drafts/${label}.json`, { label, sections: {}, messages: [] }, message, mutate);
     },
     async writeBlockMarkdown(label, build, message) {
-      const path = `data/blocks/${label}.md`;
-      const f = await client.get(path);
-      await client.put(path, build(f ? f.content : null), message, f ? f.sha : null);
+      await rewrite(`data/blocks/${label}.md`, (old) => ({ content: build(old) }), message);
     },
 
     async conversation() { return readJSON(CONVERSATION, []); },
@@ -166,7 +179,7 @@ export function createRepo(client) {
         const current = await readJSON(appLogPath(p.date));
         await repo.saveSession(p.date, p.session, { weekLabel: current ? current.week_label : "app", message: `Ajustement de séance validé : ${p.date}` });
       } else if (p.kind === "semaine") {
-        await client.put(`data/plans/${p.monday}.md`, p.text, `Planning validé : semaine du ${p.monday}`, (await client.get(`data/plans/${p.monday}.md`))?.sha || null);
+        await rewrite(`data/plans/${p.monday}.md`, () => ({ content: p.text }), `Planning validé : semaine du ${p.monday}`);
       }
       await client.del(p.path, `Proposition validée : ${p.path.split("/").pop()}`, p.sha);
     },

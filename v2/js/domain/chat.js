@@ -3,6 +3,7 @@
 import { ddmm } from "./dates.js";
 
 const DATED = [[/^Affiner Séance (\d{4}-\d{2}-\d{2})$/, (d) => `Séance du ${ddmm(d)}`],
+  [/^Affiner Semaine (\d{4}-\d{2}-\d{2})$/, (d) => `Semaine du ${ddmm(d)}`],
   [/^Affiner Forge (\d{4}-\d{2}-\d{2})$/, (d) => `Forge, semaine du ${ddmm(d)}`],
   [/^Fin de séance (\d{4}-\d{2}-\d{2})$/, (d) => `Fin de séance du ${ddmm(d)}`],
   [/^Après-match (\d{4}-\d{2}-\d{2})$/, (d) => `Après le match du ${ddmm(d)}`]];

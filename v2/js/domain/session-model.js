@@ -154,6 +154,47 @@ export function groupBlocks(exercises) {
   return blocks;
 }
 
+const hasResult = (e) => {
+  const x = e.executed || {};
+  return !isBlank(x.sets) || !!x.block_result || !!e.block_result;
+};
+/** Au moins une série ou un bloc saisi. */
+export const hasExecuted = (session) => ((session && session.exercises) || []).some(hasResult);
+
+/**
+ * Où en est la séance : « prevue », « en_cours » (démarrée, ou une partie saisie), « faite »
+ * (effort noté en fin de séance, ou tout est saisi ; un circuit se saisit sur son premier exercice).
+ */
+export function sessionStage(session) {
+  const ex = (session && session.exercises) || [];
+  if (session && session.session_rpe != null) return "faite";
+  if (hasExecuted(session)) {
+    const all = groupBlocks(ex).every((b) => (b.kind === "circuit" ? hasResult(ex[b.items[0]]) : b.items.every((i) => hasResult(ex[i]))));
+    return all ? "faite" : "en_cours";
+  }
+  return session && session.started_at ? "en_cours" : "prevue";
+}
+
+/** Monter (-1) ou descendre (1) un exercice ; un superset (même `ss`) bouge et se franchit d'un bloc. */
+export function moveBlock(items, id, dir) {
+  const blocks = [];
+  for (const it of items) {
+    const last = blocks[blocks.length - 1];
+    if (it.ss && last && last[0].ss === it.ss) last.push(it); else blocks.push([it]);
+  }
+  const i = blocks.findIndex((b) => b.some((x) => x.id === id)), j = i + dir;
+  if (i < 0 || j < 0 || j >= blocks.length) return items;
+  [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+  return blocks.flat();
+}
+
+/** Remplacer un exercice pour cette séance : `replaces` garde le nom de celui qui était prévu. */
+export function replaceName(exercise, name) {
+  const { replaces, ...rest } = exercise;
+  const planned = replaces || exercise.name;
+  return name === planned ? { ...rest, name } : { ...rest, name, replaces: planned };
+}
+
 /** Choisir ce qu'on note : au plus deux mesures par intervalle et deux au total. */
 export function toggleMeasure(measures, where, key) {
   const list = measures[where];

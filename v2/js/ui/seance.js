@@ -1,10 +1,11 @@
 // Séance « A · Lignes » (VERDICTS 2) : grille fixe n° · Charge · Volume · ✓,
 // supersets en tours, mesures choisies par exercice, RIR par série, enregistrée
 // à chaque changement (sur le téléphone tout de suite, sur GitHub peu après).
-import { toWorking, toLog, groupBlocks, MEASURES, MEASURE_CHOICES, startAdjustments, planLine, formatLabel } from "../domain/session-model.js";
+import { toWorking, toLog, groupBlocks, MEASURES, MEASURE_CHOICES, startAdjustments, planLine, formatLabel, sessionStage, moveBlock, replaceName } from "../domain/session-model.js";
 import { longDate, ddmm, localStamp } from "../domain/dates.js";
-import { esc, kg, mmss, ICON, flash } from "./common.js";
-import { go } from "../main.js";
+import { esc, kg, mmss, ICON, flash, backButton } from "./common.js";
+import { openAdjust } from "./adjust.js";
+import { sessionPreview } from "./session-preview.js";
 import { openChrono, runningChrono } from "./chrono.js";
 import { chronoPlan } from "../domain/chrono.js";
 import { plannedText } from "../domain/proposal.js";
@@ -22,14 +23,14 @@ function openBlockChrono(it) {
       it.w.laps = r.laps;
       it.w.sets[0].done = true;
       save(); paint();
+      nextCur(); paint();
       flash("Résultat enregistré dans la séance.");
     },
   });
 }
 
-const BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>';
 const STEP = { load: 2.5, reps: 1, dur: 5, durR: 5, rir: 1 };
-const DRAFT = (date) => `cap_seance_${date}`;
+const ADJUST_SESSION = ["Plus léger", "Plus de volume", "Moins de volume", "Remplacer un exercice", "Rien qui charge le dos", "Sans le circuit", "Séance plus courte"];
 const SAVE_DELAY = 4000;
 
 let S = null; // état de l'écran
@@ -53,7 +54,7 @@ function buildItems(session, history, date) {
     if (b.kind === "circuit") {
       const lead = ex[b.items[0]];
       const w = toWorking(lead);
-      items.push({ id: `e${b.items[0]}`, w, orig: lead, members: b.items.slice(1).map((i) => ex[i]), last: lead.block_result ? `dernier résultat : ${lead.block_result}` : lastText(history[lead.name], date) });
+      items.push({ id: `e${b.items[0]}`, w, orig: lead, members: b.items.slice(1).map((i) => ex[i]), last: "" });
       continue;
     }
     const ss = b.kind === "superset" ? String.fromCharCode(65 + letter++) : null;
@@ -66,7 +67,7 @@ function sessionFromItems() {
   const exercises = [];
   S.items.forEach((it, k) => {
     const prev = S.items[k - 1];
-    const out = { ...toLog(it.w, it.orig), name: it.w.name, superset_with_previous: !!(it.ss && prev && prev.ss === it.ss) };
+    const out = { ...replaceName(toLog(it.w, it.orig), it.w.name), superset_with_previous: !!(it.ss && prev && prev.ss === it.ss) };
     if (it.w.type !== "cardio" && it.w.type !== "circuit") {
       const first = it.w.sets[0] || {};
       const planned = { ...(it.orig.planned || {}) };
@@ -86,7 +87,7 @@ function sessionFromItems() {
 // Sauvegarde : brouillon local immédiat, GitHub après une courte pause.
 // ---------------------------------------------------------------------------
 function persistLocal() {
-  localStorage.setItem(DRAFT(S.date), JSON.stringify({ at: Date.now(), session: sessionFromItems(), items: S.items.map((i) => ({ id: i.id, ss: i.ss })) }));
+  S.ctx.drafts.keep(S.date, sessionFromItems(), S.weekLabel);
 }
 function save() {
   persistLocal();
@@ -103,6 +104,7 @@ async function flush() {
     await st.ctx.repo.saveSession(st.date, sessionFromItemsOf(st), { weekLabel: st.weekLabel });
     st.savedAt = new Date();
     st.offline = false;
+    if (!st.dirty) st.ctx.drafts.sent(st.date);
     st.ctx.invalidate("session");
   } catch (err) {
     st.dirty = true;
@@ -118,6 +120,8 @@ function sessionFromItemsOf(st) { const keep = S; S = st; try { return sessionFr
 // ---------------------------------------------------------------------------
 const byId = (id) => S.items.find((x) => x.id === id);
 const isStrength = (w) => w.type === "load" || w.type === "bw";
+/** Nom affiché : un circuit porte son format, pas le nom de sa première station. */
+const titleOf = (it) => (it.w.type === "circuit" && it.members && it.members.length ? formatLabel(it.orig, 1).split(" · ")[0] : it.w.name);
 const exDone = (it) => it.w.sets.every((s) => s.done);
 const tgt = (w, si) => (si === "t" ? w.total : w.sets[+si]);
 const isSel = (id, si, f) => S.sel && S.sel.id === id && String(S.sel.si) === String(si) && S.sel.f === f;
@@ -127,7 +131,7 @@ function planText(it) {
   const w = it.w;
   if (w.type === "circuit") {
     const m = w.block_meta || {};
-    const kind = it.orig.format === "amrap" ? `AMRAP ${m.duration_min || ""} min` : it.orig.format === "emom" ? `EMOM ${m.rounds || ""} × ${m.round_seconds || 60} s` : it.orig.format === "for_time" ? `${m.rounds ? `${m.rounds} tours` : "For time"}${m.duration_min ? ` · cap ${m.duration_min} min` : ""}` : `${m.rounds || ""} tours`;
+    const kind = it.orig.format === "amrap" ? `AMRAP ${m.duration_min || ""} min` : it.orig.format === "emom" ? `EMOM ${m.rounds || ""} × ${m.round_seconds || 60} s` : it.orig.format === "for_time" ? `${m.rounds ? `${m.rounds} tours` : "For time"}${m.duration_min ? ` · limite ${m.duration_min} min` : ""}` : `${m.rounds || ""} tours`;
     return kind.trim();
   }
   return planLine(w);
@@ -183,7 +187,7 @@ function setRowA(it, si, label) {
       <button class="chk on" data-done="${it.id}|${si}" aria-label="Série faite">${ICON.check}</button></div>`;
   return `<div class="g4${active ? " act" : ""}"><span class="i">${label}</span>${chargeCell(it, si)}${volumeCell(it, si)}
       <button class="chk${s.done ? " on" : ""}" data-done="${it.id}|${si}" aria-label="Série faite">${ICON.check}</button>
-      ${active && isStrength(it.w) ? `<div class="rirrow">${rirRow(it, si)}</div>` : ""}</div>`;
+      ${active && isStrength(it.w) ? `<div class="rirrow">${rirRow(it, si)}</div><span class="rirl">RIR</span>` : ""}</div>`;
 }
 function gridHead(it) {
   const w = it && it.w;
@@ -213,7 +217,7 @@ function bodyA(it) {
     const stations = [it.orig, ...it.members].map((x) => `${x.planned && x.planned.reps ? `${x.planned.reps} ` : ""}${x.name}${x.planned && x.planned.load ? ` · ${x.planned.load} kg` : ""}`);
     const run = runningChrono(`${S.date}_${it.id}`);
     const laps = (w.laps || []).length ? `<p class="laps-line">Tours : ${w.laps.map((x) => mmss(x)).join(" · ")}</p>` : "";
-    return `<div class="la"><button class="chrono-go" data-chrono="${it.id}">⏱ ${run ? "Reprendre le chrono" : w.sets[0].done ? "Refaire au chrono" : "Lancer le chrono"}</button><ol class="stations">${stations.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    return `<div class="la"><button class="chrono-go" data-chrono="${it.id}">${ICON.timer}${run ? "Reprendre le chrono" : w.sets[0].done ? "Refaire au chrono" : "Lancer le chrono"}</button><ol class="stations">${stations.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
       <p class="cap">${esc(planText(it))}</p>${totalRow(it, true)}${laps}<div class="foot"><button class="split" data-notes="${it.id}">Ce que je note</button></div></div>`;
   }
   if (w.type === "cardio") {
@@ -230,12 +234,13 @@ function bodyA(it) {
 function cardHTML(it) {
   const done = exDone(it), cur = !S.overview && S.cur === it.id;
   const nDone = it.w.sets.filter((s) => s.done).length;
-  const sub = done ? "Fait" : nDone && it.w.type !== "circuit" ? `${nDone}/${it.w.sets.length} séries` : "";
-  const body = cur ? `<div class="body"><div class="last">Dernière fois · ${esc(it.last)}</div>
+  const planned = it.orig.replaces || it.orig.name;
+  const sub = [done ? "Fait" : nDone && it.w.type !== "circuit" ? `${nDone}/${it.w.sets.length} séries` : "", it.w.name !== planned ? `à la place de ${esc(planned)}` : ""].filter(Boolean).join(" · ");
+  const body = cur ? `<div class="body">${it.last ? `<div class="last">Dernière fois · ${esc(it.last)}</div>` : ""}
       ${it.w.notes ? `<p class="note">${esc(it.w.notes)}</p>` : ""}${bodyA(it)}</div>` : "";
   return `<div class="card${cur ? " cur" : ""}${done ? " done" : ""}">
     <div class="row"><button class="st" data-cur="${it.id}" aria-label="En faire l'exercice en cours">${done ? "✓" : nDone || ""}</button>
-      <button class="nm" data-cur="${it.id}" style="text-align:left">${esc(it.w.name)}${sub ? `<small>${sub}</small>` : ""}</button>
+      <button class="nm" data-cur="${it.id}" style="text-align:left">${esc(titleOf(it))}${sub ? `<small>${sub}</small>` : ""}</button>
       <span class="pl">${esc(planText(it))}</span>
       <button class="more" data-menu="${it.id}" aria-label="Options">•••</button></div>${body}</div>`;
 }
@@ -271,13 +276,13 @@ function stackHTML() {
 }
 
 function sheetHTML() {
-  if (S.sheet === "feel") return `<div class="veil"><div class="sheet">
+  if (S.sheet === "feel") return `<div class="veil" data-notyet><div class="sheet">
     <h2>Comment tu te sens&nbsp;?</h2><p class="s">La séance s'ajuste à ta réponse. Tu valides avant que ça change.</p>
     <div class="feel">${[["forme", "En forme", "+"], ["moyen", "Moyen", "="], ["cuit", "Cuit", "−"]].map(([k, l, i]) => `<button class="${S.feel === k ? "on" : ""}" data-feel="${k}"><i>${i}</i>${l}</button>`).join("")}</div>
     <div class="zl">Raideurs ou gênes (facultatif)</div>
     <div class="zones">${["Jambes", "Bas du dos", "Haut du dos", "Épaules", "Cou"].map((z) => `<button class="${S.zones.includes(z) ? "on" : ""}" data-zone="${z}">${z}</button>`).join("")}</div>
     <button class="primary" data-go-feel ${S.feel ? "" : 'disabled style="opacity:.4"'}>Continuer</button>
-    <button class="ghost" data-skip>Passer</button></div></div>`;
+    <button class="ghost" data-skip>Démarrer sans répondre</button></div></div>`;
   if (S.sheet === "adjust") {
     const { changes } = S.proposal;
     if (!changes.length) return `<div class="veil"><div class="sheet"><h2>Séance inchangée</h2><p class="s">Rien à ajuster, on garde le plan.</p><button class="primary" data-start>Démarrer</button></div></div>`;
@@ -299,9 +304,9 @@ function sheetHTML() {
     const it = byId(S.menu);
     if (S.menuMode === "rename" || S.menuMode === "add") return `<div class="veil" data-close><div class="sheet menu"><h2 style="font-size:22px;margin-bottom:8px">${S.menuMode === "add" ? "Ajouter après " : "Remplacer "}${esc(it.w.name)}</h2>
       <input class="nameinput" data-name placeholder="Nom de l'exercice" value="">
-      ${S.menuMode === "add" ? `<p class="s">3 séries de 10, à ajuster dans la grille.</p>` : `<p class="s">Les séries et charges restent celles prévues, à ajuster dans la grille.</p>`}
+      ${S.menuMode === "add" ? `<p class="s">3 séries de 10, à ajuster dans la grille.</p>` : `<p class="s">Pour cette séance seulement. Les séries et charges restent celles prévues, à ajuster dans la grille.</p>`}
       <button class="primary" data-${S.menuMode === "add" ? "doadd" : "dorename"}="${it.id}">Valider</button><button class="ghost" data-close>Annuler</button></div></div>`;
-    return `<div class="veil" data-close><div class="sheet menu"><h2 style="font-size:22px;margin-bottom:8px">${esc(it.w.name)}</h2>
+    return `<div class="veil" data-close><div class="sheet menu"><h2 style="font-size:22px;margin-bottom:8px">${esc(titleOf(it))}</h2>
       <button data-now="${it.id}">Faire maintenant <small>la machine est libre</small></button>
       <button data-move="${it.id}|-1">Monter</button><button data-move="${it.id}|1">Descendre</button>
       <button data-rename="${it.id}">Remplacer <small>par un autre exercice</small></button>
@@ -339,18 +344,41 @@ function savedText() {
 }
 function paintSaved() { const el = S.view.querySelector(".saved span"); if (el) el.innerHTML = savedText(); }
 
+/** Séance pas encore commencée : on la lit, rien n'est enregistré tant qu'on ne démarre pas. */
+function previewHTML() {
+  const s = S.session, future = S.date > S.ctx.today, past = S.date < S.ctx.today;
+  const label = past ? "Saisir la séance" : "Démarrer la séance";
+  return `<div class="top read"><div>${backButton("Retour", "data-back")}<div class="eyebrow">${esc(longDate(S.date))}${s.slot ? ` · ${esc(s.slot)}` : ""}</div><h1>${esc(s.name || "Séance")}</h1></div></div>
+    ${s.notes ? `<p class="lede">${esc(s.notes)}</p>` : ""}
+    <div class="card plan">${sessionPreview(s)}</div>
+    <div class="foot"><button class="${future ? "main" : "sec2"}" data-adjust>${future ? "Retoucher avec le coach" : "Retoucher"}</button><button class="${future ? "sec2" : "main"}" data-begin>${future ? "Démarrer" : label}</button></div>`;
+}
+function adjustSession() {
+  openAdjust({
+    title: "Retoucher la séance", lede: "Choisis les exercices concernés, touche ce que tu veux changer, ou dis-le avec tes mots. Tu valides avant que ça change.",
+    targets: [...new Set(S.items.map(titleOf))], chips: ADJUST_SESSION, placeholder: "Ex. : remplace les fentes, mon genou tire un peu.",
+    onSend: async (text) => {
+      await S.ctx.repo.postMessage(`[Affiner Séance ${S.date}] ${text}`, localStamp());
+      S.ctx.invalidate("conversation");
+      flash("Envoyé. La proposition du coach arrivera dans « À valider ».", { ms: 4500 });
+    },
+  });
+}
+
 function paint() {
+  S.view.classList.toggle("reading", S.preview);
+  if (S.preview) { S.view.innerHTML = previewHTML(); return; }
   const total = S.items.reduce((a, it) => a + it.w.sets.length, 0);
   const done = S.items.reduce((a, it) => a + it.w.sets.filter((s) => s.done).length, 0);
   const rirTarget = (S.session.exercises || []).map((e) => String(e.notes || "").match(/RIR\s*(\d(?:-\d)?)/)).find(Boolean);
-  S.view.innerHTML = `<div class="top"><div class="r1"><button class="back" data-back aria-label="Retour">${BACK}</button>
+  S.view.innerHTML = `<div class="top"><div class="r1"><button class="back" data-back aria-label="Retour">${ICON.back}</button>
       <h1>${esc(S.session.name || "Séance")}<small>${esc(longDate(S.date))} · ${done}/${total} séries</small></h1>
       <button class="ov${S.overview ? " on" : ""}" data-ov>Aperçu</button></div>
       <div class="prog">${S.items.map((it) => `<i class="${exDone(it) ? "d" : S.cur === it.id ? "c" : ""}"></i>`).join("")}</div>
       <div class="saved"><span>${savedText()}</span><span>${rirTarget ? `RIR cible ${rirTarget[1]}` : ""}</span></div></div>
     ${S.adjusted.length ? `<div class="adj"><span>±</span><span>Ajusté au démarrage : ${S.adjusted.map((a) => `<b>${esc(a.name)}</b> ${esc(a.to)}`).join(" · ")}</span></div>` : ""}
     <div class="stack">${stackHTML()}</div>
-    ${S.sel ? "" : `<button class="finish" data-finish>Terminer la séance · RPE</button>`}
+    ${S.sel ? "" : `<div class="foot one"><button class="${done === total ? "main" : "sec2"}" data-finish>Terminer la séance</button></div>`}
     ${sheetHTML()}${padHTML()}`;
   S.view.classList.toggle("hidepad", !!S.sel);
 }
@@ -362,13 +390,28 @@ function nextCur() { const n = S.items.find((it) => !exDone(it)); S.cur = n ? n.
 function groupOf(it) { return it.ss ? S.items.filter((x) => x.ss === it.ss) : [it]; }
 const blankSet = (w) => (w.type === "time" ? { dur: 30, durR: null, load: 0, done: false } : { reps: 10, load: 0, rir: null, done: false });
 
+/** Le chiffre tapé au pavé est gardé quand on touche ailleurs, pas seulement avec OK. */
+function commitPad() {
+  if (S.sel && S.sel.buf) { tgt(byId(S.sel.id).w, S.sel.si)[S.sel.f] = parseIn(S.sel.f, S.sel.buf); save(); }
+  S.sel = null;
+}
+function begin() {
+  S.preview = false;
+  if (S.date >= S.ctx.today) S.sheet = "feel"; // une séance passée se saisit telle qu'elle a été faite
+  paint(); S.view.scrollTop = 0;
+}
+
 function onClick(ev) {
-  if (S.sel && !ev.target.closest(".pad, [data-cell]")) { S.sel = null; paint(); }
+  if (!S) return;
   const t = ev.target.closest("button, .veil");
+  if (S.sel && !ev.target.closest(".pad")) { commitPad(); if (!t || t.dataset.cell === undefined) paint(); }
   if (!t) return;
   const d = t.dataset;
+  if (d.begin !== undefined) return begin();
+  if (d.adjust !== undefined) return adjustSession();
+  if (d.notyet !== undefined) { if (ev.target === t) { S.sheet = null; S.preview = true; paint(); } return; }
   if (d.close !== undefined && (t.classList.contains("veil") ? ev.target === t : true)) { S.menu = null; S.menuMode = null; S.sheet = null; S.notes = null; return paint(); }
-  if (d.back !== undefined) { flush(); return go("aujourdhui"); }
+  if (d.back !== undefined) { flush(); return S.ctx.nav.back("aujourdhui"); }
   if (d.chrono) return openBlockChrono(byId(d.chrono));
   if (d.feel) { S.feel = d.feel; return paint(); }
   if (d.zone) { S.zones = S.zones.includes(d.zone) ? S.zones.filter((z) => z !== d.zone) : [...S.zones, d.zone]; return paint(); }
@@ -411,7 +454,7 @@ function onClick(ev) {
     }
     S.menu = null; S.menuMode = null; save(); return paint();
   }
-  if (d.askcoach) { const it = byId(d.askcoach); flush(); sessionStorage.setItem("cap_coach_ctx", JSON.stringify({ label: `Séance du ${ddmm(S.date)} · ${it.w.name}`, prefix: `[Affiner Séance ${S.date}]` })); return go("coach"); }
+  if (d.askcoach) { const it = byId(d.askcoach); flush(); sessionStorage.setItem("cap_coach_ctx", JSON.stringify({ label: `Séance du ${ddmm(S.date)} · ${titleOf(it)}`, prefix: `[Affiner Séance ${S.date}]` })); return S.ctx.nav.go("coach/chat"); }
   if (d.now) {
     const it0 = byId(d.now); const grp = groupOf(it0);
     S.items = S.items.filter((x) => !grp.includes(x));
@@ -421,11 +464,16 @@ function onClick(ev) {
   }
   if (d.move) {
     const [id, dir] = d.move.split("|");
-    const i = S.items.findIndex((x) => x.id === id), j = i + Number(dir);
-    if (j >= 0 && j < S.items.length) [S.items[i], S.items[j]] = [S.items[j], S.items[i]];
+    S.items = moveBlock(S.items, id, Number(dir));
     S.menu = null; save(); return paint();
   }
-  if (d.remove) { S.items = S.items.filter((x) => x.id !== d.remove); if (S.cur === d.remove) nextCur(); S.menu = null; save(); return paint(); }
+  if (d.remove) {
+    const before = S.items, gone = byId(d.remove), st = S;
+    S.items = S.items.filter((x) => x.id !== d.remove);
+    if (S.cur === d.remove) nextCur();
+    S.menu = null; save(); paint();
+    return flash(`${titleOf(gone)} retiré de la séance.`, { ms: 6000, undo: () => { if (S !== st) return; S.items = before; S.cur = gone.id; save(); paint(); } });
+  }
   if (d.step) {
     const [id, si, f, dir] = d.step.split("|");
     const w = byId(id).w; const s = tgt(w, si);
@@ -446,10 +494,10 @@ function onClick(ev) {
   if (d.unsplit) { byId(d.unsplit).w.sets.forEach((s) => (s.durR = null)); save(); return paint(); }
   if (d.addround) { d.addround.split(",").forEach((id) => { const w = byId(id).w; const last = w.sets[w.sets.length - 1]; w.sets.push(last ? { ...last, done: false } : blankSet(w)); }); save(); return paint(); }
   if (d.addset) { const w = byId(d.addset).w; const last = w.sets[w.sets.length - 1]; w.sets.push(last ? { ...last, done: false } : blankSet(w)); save(); return paint(); }
-  if (d.cell) { const [id, si, f] = d.cell.split("|"); S.sel = { id, si: si === "t" ? "t" : Number(si), f, buf: "" }; return paint(); }
+  if (d.cell) { const [id, si, f] = d.cell.split("|"); S.sel = { id, si: si === "t" ? "t" : Number(si), f, buf: "" }; paint(); S.view.querySelector(`[data-cell="${d.cell}"]`)?.scrollIntoView({ block: "nearest" }); return; }
   if (d.key && S.sel) {
     const w = byId(S.sel.id).w; const s = tgt(w, S.sel.si); const f = S.sel.f;
-    if (d.key === "OK") { if (S.sel.buf) s[f] = parseIn(f, S.sel.buf); S.sel = null; save(); return paint(); }
+    if (d.key === "OK") { commitPad(); return paint(); }
     if (d.key === "⌫") S.sel.buf = S.sel.buf.slice(0, -1);
     else if (d.key === "+" || d.key === "-") { s[f] = Math.max(0, Math.round(((s[f] ?? (MEASURES[f] && MEASURES[f].def) ?? 0) + (d.key === "+" ? 1 : -1) * stepFor(w, f)) * 10) / 10); S.sel.buf = ""; save(); }
     else S.sel.buf += d.key;
@@ -462,29 +510,27 @@ async function finish() {
   const started = S.startedAt ? new Date(S.startedAt) : null;
   const minutes = started ? Math.max(5, Math.round((Date.now() - started.getTime()) / 60000)) : null;
   if (minutes && minutes < 240) S.session.session_duration_min = minutes;
+  persistLocal();
   S.dirty = true;
-  await flush();
-  if (S.offline) { flash("Pas de réseau : la séance est gardée sur le téléphone. Réessaie dans un instant.", { warn: true }); return; }
-  localStorage.removeItem(DRAFT(S.date));
-  S.ctx.justSaved = { date: S.date, session: sessionFromItems() };
-  go(`saisie/fin/${S.date}`);
+  S.ctx.savingSession = flush(); // sans attendre : hors réseau, tout part avec la fin de séance
+  S.ctx.nav.go(`saisie/fin/${S.date}`);
 }
 
-export async function render(view, ctx, [dateParam]) {
+/** #seance/<date> : lire la séance, ou reprendre celle qui est commencée. #seance/<date>/go : la démarrer. */
+export async function render(view, ctx, [dateParam, mode]) {
   const date = dateParam || ctx.today;
   const [file, summary] = await Promise.all([ctx.repo.sessionFile(date), ctx.summary()]);
-  let session = file ? (file.sessions || []).find((s) => s.date === date) : null;
-  const draft = JSON.parse(localStorage.getItem(DRAFT(date)) || "null");
-  if (draft && draft.session) session = draft.session; // le brouillon du téléphone est toujours le plus récent
-  if (!session) { view.innerHTML = `<div class="error-box"><h2>Pas de séance ${esc(longDate(date))}</h2><p>Rien de prévu ce jour-là.</p><button data-nav="semaine">Voir la semaine</button></div>`; return; }
+  if (view.stale) return;
+  const session = ctx.drafts.latest(date, file ? (file.sessions || []).find((s) => s.date === date) || null : null);
+  if (!session || !(session.exercises || []).length) { S = null; view.innerHTML = `<div class="error-box"><h2>Pas de séance ${esc(longDate(date))}</h2><p>Rien de prévu ce jour-là.</p><button data-nav="semaine">Voir la semaine</button></div>`; view.classList.add("reading"); return; }
+  const fresh = sessionStage(session) === "prevue";
   const history = summary.exercise_history || {};
   S = {
     ctx, view, date, session, weekLabel: file ? file.week_label : "app",
     items: buildItems(session, history, date), cur: null, overview: false, act: {}, sel: null, menu: null, menuMode: null, notes: null,
-    sheet: session.started_at || (session.exercises || []).some((e) => e.executed && e.executed.sets) ? null : "feel",
+    preview: fresh && mode !== "go", sheet: fresh && mode === "go" && date >= ctx.today ? "feel" : null,
     feel: null, zones: [], proposal: null, adjusted: session.start_adjustment || [], startedAt: session.started_at || null, savedAt: null, offline: false, dirty: false,
   };
-  if (draft) { S.dirty = true; flush(); }
   nextCur();
   view.onclick = onClick;
   paint();
@@ -492,6 +538,8 @@ export async function render(view, ctx, [dateParam]) {
 
 export function leave() {
   if (S) flush();
+  S = null; // la suite de l'envoi revient à drafts.sync
 }
 function onHide() { if (document.visibilityState === "hidden" && S) flush(); }
 document.addEventListener("visibilitychange", onHide);
+window.addEventListener("online", () => { if (S && S.dirty) flush(); });

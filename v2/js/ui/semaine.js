@@ -1,19 +1,21 @@
 // Semaine « G · Créneaux » (VERDICTS 3) : la semaine écrite sur la grille midi / soir.
+// Grille : où tombent les séances ; liste dessous : lesquelles, avec leur contenu.
 // Toucher une séance : détail, ouvrir, déplacer (puis toucher une case libre).
 // Toucher une case vide : libre ⇄ pris pour cette semaine.
-import { weekGrid, moveSession } from "../domain/week-grid.js";
+import { weekGrid, moveSession, weekPhrase } from "../domain/week-grid.js";
+import { WEEK_SLOTS } from "../ctx.js";
 import { slotAllowed } from "../domain/placement.js";
 import { composeWeek } from "../domain/week-template.js";
-import { addDays, mondayOf, weekDates, dayShort, longDate, ddmm } from "../domain/dates.js";
-import { plannedText } from "../domain/proposal.js";
-import { currentBlock } from "./today.js";
+import { addDays, mondayOf, weekDates, dayShort, longDate, ddmm, localStamp } from "../domain/dates.js";
+import { currentBlock } from "../domain/today.js";
 import { prepareCard } from "./blocs.js";
 import { blockOverview } from "../domain/block.js";
-import { esc, flash } from "./common.js";
+import { esc, flash, flashError, ICON } from "./common.js";
+import { openAdjust } from "./adjust.js";
 import { sessionPreview, sessionHint } from "./session-preview.js";
 
-export const WEEK_SLOTS = "data/config/week-slots.json";
 const SLOT = { m: "midi", s: "soir" };
+const ADJUST = ["Moins de volume", "Plus de volume", "Plus de cardio", "Rien de lourd la veille du club", "Une séance de moins", "Une séance de plus"];
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const range = (monday) => {
   const end = addDays(monday, 6);
@@ -23,7 +25,7 @@ const range = (monday) => {
 
 /** Créneaux de la semaine : réglés pour cette semaine, sinon ceux de la semaine type. */
 export async function weekSlots(ctx, monday) {
-  const all = await ctx.repo.readJSON(WEEK_SLOTS, {});
+  const all = await ctx.weekSlots();
   if (all[monday]) return all[monday];
   return (await ctx.template(monday)).slots;
 }
@@ -37,60 +39,65 @@ function kindForRules(cell) {
   return { id: "x", kind: cell.kind === "cardio" ? "cardio" : "gym", heavy };
 }
 
+const GLYPH = { gym: ICON.extra, autre: ICON.extra, cardio: ICON.pulse, club: ICON.match, match: ICON.match };
+const movable = (c) => !!c.session && !c.fixed && c.stage !== "faite";
+
+/** La grille montre où tombent les séances (un signe par type) ; les noms sont dans la liste dessous. */
 function tile(cell, i, slot) {
-  if (cell.kind === "libre") return "";
-  if (cell.kind === "pris") return `<span class="avl">pris</span>`;
-  const short = cell.kind === "match" ? (slot === "m" ? "Match" : esc(cell.label)) : cell.kind === "club" ? "Club" : esc(shortName(cell.label));
-  if (cell.fixed) return `<span class="tile k-${cell.kind} fixed">${short}</span>`;
-  return `<button class="tile k-${cell.kind}${S.sel === `${i}|${slot}` ? " on" : ""}${S.moving === `${i}|${slot}` ? " moving" : ""}" data-tile="${i}|${slot}">${short}</button>`;
-}
-function shortName(name) {
-  const n = String(name || "");
-  if (/conditionnement|cardio|4\s*×\s*4/i.test(n)) return "Cardio";
-  if (/bas du corps|jambes/i.test(n)) return "Force bas";
-  if (/haut du corps/i.test(n)) return "Force haut";
-  return n.split(/\s+/).slice(0, 2).join(" ");
+  if (cell.kind === "libre" || cell.kind === "pris") return "";
+  const done = cell.stage === "faite", k = `${i}|${slot}`;
+  const cls = `tile k-${cell.kind}${done ? " done" : ""}${S.sel === k ? " on" : ""}${S.moving === k ? " moving" : ""}`;
+  const icon = done ? ICON.check : GLYPH[cell.kind] || ICON.extra;
+  if (cell.fixed) return `<span class="${cls}" aria-label="${esc(cell.label)}">${icon}</span>`;
+  return `<button class="${cls}" data-tile="${k}" aria-label="${esc(cell.label)}, ${dayShort(cell.date || S.grid[i].date)} ${SLOT[slot]}">${icon}</button>`;
 }
 
-function detail() {
-  if (!S.sel) return "";
-  const [i, slot] = S.sel.split("|");
-  const cell = S.grid[i][slot];
-  const s = cell.session;
-  const date = S.grid[i].date;
-  return `<div class="edet k-${cell.kind}"><div class="eyebrow">${esc(longDate(date))} · ${SLOT[slot]}</div>
-    <h2>${esc(s.name || "Séance")}</h2>${(s.exercises || []).length ? `<p class="fmt">${esc(sessionHint(s))}</p>` : ""}${s.notes ? `<p class="s">${esc(s.notes)}</p>` : ""}
-    <div class="chips">${(s.exercises || []).length ? `<button data-open="${date}">Voir la séance</button>` : ""}
-      <button data-move="${S.sel}">Déplacer</button></div>
-    ${(s.exercises || []).length ? sessionPreview(s) : ""}</div>`;
+/** Une ligne par séance, club ou match ; toucher une séance déroule son contenu et ses gestes. */
+function agenda() {
+  const rows = S.grid.flatMap((d, i) => ["m", "s"].filter((slot) => !["libre", "pris"].includes(d[slot].kind) && !(d[slot].kind === "match" && slot === "s")).map((slot) => ({ d, i, slot, c: d[slot] })));
+  if (!rows.length) return '<div class="agenda"><p class="none">Rien de prévu cette semaine.</p></div>';
+  return `<div class="agenda">${rows.map(({ d, i, slot, c }) => {
+    const k = `${i}|${slot}`, open = S.sel === k, s = c.session;
+    const ex = (s && s.exercises) || [];
+    const missed = c.stage === "prevue" && d.date < S.ctx.today && ex.length;
+    const sub = c.kind === "match" ? "match" : c.kind === "club" ? "entraînement club" : [c.stage === "faite" ? `faite${s.session_rpe ? ` · RPE ${s.session_rpe}` : ""}` : c.stage === "en_cours" ? "commencée" : missed ? "pas faite" : "", ex.length ? sessionHint(s) : ""].filter(Boolean).join(" · ");
+    const when = c.kind === "match" ? "" : SLOT[slot];
+    const head = `<span class="ad${d.date === S.ctx.today ? " today" : ""}"><b>${dayShort(d.date)}</b><span class="num">${Number(d.date.slice(8))}</span></span>
+      <span class="at"><b>${esc(c.kind === "club" ? "Club" : c.label)}</b><small>${[when, sub].filter(Boolean).join(" · ")}</small></span>`;
+    if (!s || !ex.length && c.kind === "club") return `<div class="ag k-${c.kind}"><div class="ah">${head}</div></div>`;
+    return `<div class="ag k-${c.kind}${c.stage === "faite" ? " done" : ""}${open ? " open" : ""}" id="ag-${i}-${slot}"><button class="ah" data-tile="${k}" aria-expanded="${open}">${head}<span class="chev">${c.stage === "faite" && !open ? ICON.check : ICON.chev}</span></button>
+      ${open ? `<div class="abody">${s.notes ? `<p class="s">${esc(s.notes)}</p>` : ""}${ex.length ? sessionPreview(s) : ""}
+        <div class="aacts">${ex.length ? `<button class="go" data-open="${d.date}">${c.stage === "faite" ? "Revoir" : c.stage === "en_cours" ? "Reprendre" : "Ouvrir la séance"}</button>` : ""}${movable(c) ? `<button data-move="${k}">Déplacer</button>` : ""}</div></div>` : ""}</div>`;
+  }).join("")}</div>`;
 }
 
 function paint() {
-  const g = S.grid;
+  const g = S.grid, today = S.ctx.today;
   const cls = (c) => `a-${c.fixed ? "fixe" : c.kind === "pris" ? "pris" : "libre"}`;
   const cell = (i, slot) => {
     const c = g[i][slot];
-    const target = S.moving && c.kind === "libre" ? " target" : "";
-    return `<div class="ecell ${cls(c)}${target}" ${c.fixed || (c.session && !S.moving) ? "" : `data-cell="${i}|${slot}"`}>${tile(c, i, slot)}</div>`;
+    const past = g[i].date < today;
+    const target = S.moving && c.kind === "libre" && !past;
+    const tap = !past && !c.fixed && !c.session;
+    if (!tap) return `<div class="ecell ${cls(c)}${past ? " past" : ""}">${tile(c, i, slot)}</div>`;
+    return `<button class="ecell ${cls(c)}${target ? " target" : ""}" data-cell="${i}|${slot}" aria-label="${dayShort(g[i].date)} ${SLOT[slot]} : ${target ? "déplacer ici" : c.kind}"></button>`;
   };
-  const today = S.ctx.today;
   const block = S.block;
   const weekNo = block && block.start <= S.monday ? Math.floor((new Date(S.monday) - new Date(block.start)) / 604800000) + 1 : null;
   const eyebrow = block ? `${weekNo && weekNo <= block.weeks ? `S${weekNo}/${block.weeks} · ` : ""}bloc ${block.label}` : "Semaine";
   const sessionsN = g.reduce((n, d) => n + ["m", "s"].filter((k) => d[k].kind === "gym" || d[k].kind === "cardio").length, 0);
   const clubN = g.reduce((n, d) => n + (["m", "s"].some((k) => d[k].kind === "club") ? 1 : 0), 0);
-  S.view.innerHTML = `<div class="top2"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${range(S.monday)}</h1></div>
-      <div class="wknav"><button data-week="-7" aria-label="Semaine précédente">‹</button><button data-week="7" aria-label="Semaine suivante">›</button></div></div>
-    <div class="coach1"><b>Coach</b> ${esc(S.coach)}</div>
+  S.view.innerHTML = `<div class="top"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${range(S.monday)}</h1></div>
+      <div class="wknav"><button data-week="-7" aria-label="Semaine précédente">${ICON.back}</button>${S.monday === mondayOf(today) ? "" : '<button class="now" data-thisweek>Auj.</button>'}<button data-week="7" aria-label="Semaine suivante">${ICON.chev}</button></div></div>
+    <p class="coach1">${esc(weekPhrase(g, today))}</p>
     ${S.moving ? `<div class="fmsg">Touche une case libre pour y déplacer la séance. <button class="lnk" data-cancel>Annuler</button></div>` : S.msg ? `<div class="fmsg${S.msg.warn ? " warn" : ""}">${S.msg.warn ? "⚠ " : "✓ "}${esc(S.msg.t)}</div>` : ""}
     <div class="ve"><div class="egrid"><span></span>${g.map((d) => `<div class="eh${d.date === today ? " today" : ""}"><b>${dayShort(d.date)}</b><span class="num">${Number(d.date.slice(8))}</span></div>`).join("")}
       <span class="er">Midi</span>${g.map((d, i) => cell(i, "m")).join("")}
       <span class="er">Soir</span>${g.map((d, i) => cell(i, "s")).join("")}</div>
-      <div class="glegend"><span><i class="a-libre"></i>libre</span><span><i class="a-pris"></i>pris</span><span>touche une case vide pour changer</span></div>
-      ${detail()}</div>
-    <p class="hint" style="margin:10px 18px 0">${sessionsN} séance${sessionsN > 1 ? "s" : ""} · ${clubN} club${S.pendingForge ? " · une semaine proposée attend dans la Forge" : ""}</p>
+      <div class="glegend"><span><i class="a-libre"></i>libre</span><span><i class="a-pris"></i>pris</span><span>touche une case vide pour changer</span></div></div>
+    <div class="sec">${sessionsN} séance${sessionsN > 1 ? "s" : ""}${clubN ? ` · ${clubN} club` : ""}</div>${agenda()}
     ${forgeCta(g, today)}${S.blocta || ""}
-    <div class="links">${forgeAlt(g, today)}<button data-nav="forge/type">Semaines types <small>saison, intersaison ›</small></button></div>`;
+    <div class="links"><button data-adjust>Retoucher avec le coach <small>${ICON.chev}</small></button>${forgeAlt(g, today)}<button data-nav="forge/type">Semaines types <small>saison, intersaison ${ICON.chev}</small></button></div>`;
 }
 
 // Accès à la Forge : la semaine affichée si elle est à venir, ou si c'est la semaine en cours sans séance prévue d'ici dimanche
@@ -105,12 +112,12 @@ function forgeTargets(g, today) {
 function forgeCta(g, today) {
   const { main } = forgeTargets(g, today), cur = mondayOf(today);
   const label = main === cur ? "Construire cette semaine" : main === addDays(cur, 7) ? "Préparer la semaine prochaine" : `Construire la semaine du ${ddmm(main)}`;
-  return `<button class="forgecta" data-nav="forge/${main}"><span>${label}<small>${S.pendingForge ? "une proposition du coach t'attend" : "créneaux, envies, puis le coach place les séances"}</small></span><span aria-hidden="true">›</span></button>`;
+  return `<button class="forgecta" data-nav="forge/${main}"><span>${label}<small>${S.pendingForge ? "une proposition du coach t'attend" : "créneaux, envies, puis le coach place les séances"}</small></span><span aria-hidden="true">${ICON.chev}</span></button>`;
 }
 function forgeAlt(g, today) {
   const { alt } = forgeTargets(g, today), cur = mondayOf(today);
   if (!alt) return "";
-  return alt === cur ? `<button data-nav="forge/${cur}">Refaire cette semaine <small>Forge ›</small></button>` : `<button data-nav="forge/${alt}">Préparer plutôt la semaine prochaine <small>Forge ›</small></button>`;
+  return alt === cur ? `<button data-nav="forge/${cur}">Refaire cette semaine <small>Forge ${ICON.chev}</small></button>` : `<button data-nav="forge/${alt}">Préparer plutôt la semaine prochaine <small>Forge ${ICON.chev}</small></button>`;
 }
 
 async function load(ctx, monday) {
@@ -118,16 +125,15 @@ async function load(ctx, monday) {
     Promise.all(weekDates(monday).map((d) => ctx.session(d).then((session) => ({ date: d, session })))),
     weekSlots(ctx, monday), ctx.played(), ctx.summary(), ctx.pending().catch(() => []),
   ]);
-  const plan = await ctx.repo.client.get(`data/plans/${monday}.md`).catch(() => null);
-  const intro = plan ? plan.content.split(/\n\s*\n/).map((p) => p.replace(/^#+.*$/gm, "").trim()).find((p) => p && !p.startsWith("|") && !p.startsWith("-")) : null;
-  return { days, slots, played, block: currentBlock(summary, monday), pendingForge: pending.some((p) => p.kind === "forge" && p.monday === monday), coach: (intro || "Donne-moi tes créneaux libres, je place les séances.").replace(/[*_`]/g, "").slice(0, 220) };
+  return { days, slots, played, block: currentBlock(summary, monday), pendingForge: pending.some((p) => p.kind === "forge" && p.monday === monday) };
 }
 
 export async function render(view, ctx, [mondayParam]) {
   const monday = mondayParam || mondayOf(ctx.today);
   const data = await load(ctx, monday);
   const o = blockOverview(await ctx.blocks().catch(() => []), ctx.today);
-  S = { ctx, view, monday, blocta: o.prepare ? prepareCard(o) : "", ...data, grid: weekGrid({ days: data.days, slots: data.slots, played: data.played }), sel: null, moving: null, msg: null };
+  if (view.stale) return;
+  S = { ctx, view, monday, blocta: o.prepare ? prepareCard(o, "blocta quiet") : "", ...data, grid: weekGrid({ days: data.days, slots: data.slots, played: data.played }), sel: null, moving: null, msg: null };
   view.onclick = onClick;
   paint();
 }
@@ -144,10 +150,16 @@ async function onClick(ev) {
   if (!el) return;
   const d = el.dataset;
   if (d.week) { location.hash = `semaine/${addDays(S.monday, Number(d.week))}`; return; }
-  if (d.open) { location.hash = `seance/${d.open}`; return; }
+  if (d.thisweek !== undefined) { location.hash = "semaine"; return; }
+  if (d.open) return S.ctx.nav.go(`seance/${d.open}`);
+  if (d.adjust !== undefined) return adjustWeek();
   if (d.cancel !== undefined) { S.moving = null; return paint(); }
-  if (d.tile) { S.sel = S.sel === d.tile ? null : d.tile; S.msg = null; return paint(); }
-  if (d.move) { S.moving = d.move; S.sel = null; return paint(); }
+  if (d.tile) {
+    S.sel = S.sel === d.tile ? null : d.tile; S.msg = null; S.moving = null; paint();
+    if (S.sel && el.classList.contains("tile")) S.view.querySelector(`#ag-${S.sel.replace("|", "-")}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  if (d.move) { S.moving = d.move; S.sel = null; paint(); S.view.scrollTop = 0; return; }
   if (!d.cell) return;
   const [i, slot] = d.cell.split("|");
   if (S.moving) {
@@ -163,17 +175,34 @@ async function onClick(ev) {
       for (const [date, session] of Object.entries(plan.write)) await S.ctx.repo.saveSession(date, session, { weekLabel: file ? file.week_label : "app", message: `App : séance déplacée au ${date}` });
       for (const date of plan.remove) await S.ctx.repo.removeSession(date, `App : séance déplacée depuis le ${date}`);
       await refresh({ warn: !allowed, t: `${fromCell.label} → ${longDate(to.date)} ${SLOT[slot]}.${allowed ? "" : " Ça va contre une règle (trop près du match, ou jour de club) : gardé parce que tu l'as choisi."}` });
-    } catch (err) { flash(err.message, { warn: true }); S.moving = null; paint(); }
+    } catch (err) { flashError(err, "Pas déplacée"); S.moving = null; paint(); }
     return;
   }
   // Case vide : libre ⇄ pris pour cette semaine seulement.
   const c = S.grid[i][slot];
   if (c.kind !== "libre" && c.kind !== "pris") return;
-  const slots = S.slots.map((x) => ({ ...x }));
-  slots[i][slot] = c.kind === "libre" ? "p" : "l";
-  await S.ctx.repo.updateJSON(WEEK_SLOTS, {}, `App : créneaux de la semaine du ${S.monday}`, (all) => ({ ...all, [S.monday]: slots }));
-  S.slots = slots;
-  S.grid = weekGrid({ days: S.days, slots, played: S.played });
-  S.msg = { warn: false, t: `${dayShort(S.grid[i].date)} ${ddmm(S.grid[i].date)} ${SLOT[slot]} : ${c.kind === "libre" ? "pris" : "libre"}. Le coach en tient compte pour la suite.` };
-  paint();
+  const st = S, before = S.slots, value = c.kind === "libre" ? "p" : "l";
+  const show = (slots) => { st.slots = slots; st.grid = weekGrid({ days: st.days, slots, played: st.played }); if (S === st) paint(); };
+  show(before.map((x, k) => (k === Number(i) ? { ...x, [slot]: value } : { ...x })));
+  try {
+    // Seule cette case change : deux touches rapprochées ne s'effacent pas l'une l'autre.
+    await st.ctx.repo.updateJSON(WEEK_SLOTS, {}, `App : créneaux de la semaine du ${st.monday}`, (all) => ({ ...all, [st.monday]: (all[st.monday] || before).map((x, k) => (k === Number(i) ? { ...x, [slot]: value } : x)) }));
+    st.ctx.invalidate("slots");
+  } catch (err) {
+    show(st.slots.map((x, k) => (k === Number(i) ? { ...x, [slot]: value === "p" ? "l" : "p" } : x)));
+    flashError(err, "Créneau non enregistré");
+  }
+}
+
+function adjustWeek() {
+  const targets = S.grid.flatMap((d) => ["m", "s"].filter((k) => movable(d[k])).map((k) => `${dayShort(d.date)} ${SLOT[k]} · ${d[k].label}`));
+  openAdjust({
+    title: "Retoucher la semaine", lede: "Choisis les séances concernées, touche ce que tu veux changer, ou dis-le avec tes mots. Tu valides avant que ça change.",
+    targets, chips: ADJUST,
+    onSend: async (text) => {
+      await S.ctx.repo.postMessage(`[Affiner Semaine ${S.monday}] ${text}`, localStamp());
+      S.ctx.invalidate("conversation");
+      flash("Envoyé. La proposition du coach arrivera dans « À valider ».", { ms: 4500 });
+    },
+  });
 }

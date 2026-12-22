@@ -1,8 +1,9 @@
 // Coquille de l'app seulement (pas les données : celles-ci passent par l'API GitHub,
 // avec leur propre repli hors ligne dans github-client.js).
-// Réseau d'abord : une mise à jour des fichiers est prise dès qu'on est en ligne,
-// sans avoir à changer de version ici ; le cache ne sert que hors ligne.
-const CACHE = "sillage-shell-v13";
+// Le cache d'abord, d'un seul bloc par version : l'app s'ouvre tout de suite, même en salle sans réseau,
+// et ne mélange jamais des fichiers de deux versions. La publication (deploy-app.yml) remplace le nom du
+// cache par le commit : une nouvelle version s'installe en entier derrière, puis l'app se recharge (main.js).
+const CACHE = "sillage-shell-24f0451f71";
 const SHELL = [
   "./",
   "./index.html",
@@ -21,6 +22,7 @@ const SHELL = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./js/ctx.js",
+  "./js/data/drafts.js",
   "./js/data/github-client.js",
   "./js/data/memory-client.js",
   "./js/data/mock-client.js",
@@ -47,6 +49,7 @@ const SHELL = [
   "./js/ui/forge.js",
   "./js/ui/adjust.js",
   "./js/ui/blocs.js",
+  "./js/ui/cap.js",
   "./js/ui/chrono.js",
   "./js/ui/progres.js",
   "./js/ui/saisies.js",
@@ -54,10 +57,12 @@ const SHELL = [
   "./js/ui/semaine.js",
   "./js/ui/session-preview.js",
   "./js/ui/today.js",
+  "./js/ui/viewport.js",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  const fresh = SHELL.map((url) => new Request(url, { cache: "reload" }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => /^(cap|sillage)-shell-/.test(k) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -65,12 +70,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || !url.pathname.startsWith(new URL("./", self.registration.scope).pathname)) return;
-  e.respondWith(
-    fetch(e.request).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("./index.html"))),
-  );
+  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
 });
 
 // Notifications (docs/adr/0025) : la charge est notre JSON {title, body, url}, écrit par src/coach/push.py.
