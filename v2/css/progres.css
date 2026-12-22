@@ -126,3 +126,9 @@
 .v-progres .tabs button { font: 600 11px var(--sans); color: var(--muted); padding: 8px 0; }
 .v-progres .tabs button.on { color: var(--ink); }
 .v-progres .tabs .plus { width: 50px; height: 50px; margin: 0 auto; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 400 28px/1 var(--sans); }
+/* Clavier ouvert (--kb, mesuré dans main.js) : la zone de texte se pose juste au-dessus, la barre d'onglets se retire. */
+.kb-open .tabbar { display: none; }
+.kb-open .v-progres .composer { bottom: var(--kb, 0px); padding-bottom: 8px; }
+.kb-open .v-progres .chatpad { padding-bottom: calc(150px + var(--kb, 0px) - 72px); }
+.kb-open .adj-layer { bottom: var(--kb, 0px); }
+.kb-open .adj-sheet { max-height: calc(100% - 12px); padding-bottom: 14px; }

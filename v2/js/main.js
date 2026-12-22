@@ -118,3 +118,19 @@ if ("serviceWorker" in navigator && !mock) {
   navigator.serviceWorker.register("service-worker.js").catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "deeplink" && ctx) followDeepLink(new URL(e.data.url).search); });
 }
+
+// Clavier du téléphone : iOS ne réduit pas la page quand il s'ouvre, il passe
+// par-dessus les éléments fixés en bas (zone de texte du coach, feuilles).
+// On mesure la partie visible et on remonte ces éléments d'autant (--kb).
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const onKb = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    const open = kb > 80;
+    document.documentElement.style.setProperty("--kb", `${open ? kb : 0}px`);
+    document.body.classList.toggle("kb-open", open);
+    if (open) document.querySelector(".v-progres .chatpad") && document.activeElement?.matches("[data-draft]") && window.scrollTo(0, document.body.scrollHeight);
+  };
+  vv.addEventListener("resize", onKb);
+  vv.addEventListener("scroll", onKb);
+}
