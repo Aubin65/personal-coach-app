@@ -119,18 +119,22 @@ if ("serviceWorker" in navigator && !mock) {
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "deeplink" && ctx) followDeepLink(new URL(e.data.url).search); });
 }
 
-// Clavier du téléphone : iOS ne réduit pas la page quand il s'ouvre, il passe
-// par-dessus les éléments fixés en bas (zone de texte du coach, feuilles).
-// On mesure la partie visible et on remonte ces éléments d'autant (--kb).
-if (window.visualViewport) {
+// Clavier du téléphone. Deux cas sur iPhone : soit la page rétrécit (app sur
+// l'écran d'accueil), soit le clavier passe par-dessus (Safari). On le repère
+// au champ de saisie actif, et on mesure ce qu'il cache encore (--kb, souvent 0).
+// Clavier ouvert : la barre d'onglets se retire, la zone de texte se pose en bas
+// de la partie visible.
+const isField = (el) => el && el.matches && el.matches("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable]");
+function onKb(target) {
   const vv = window.visualViewport;
-  const onKb = () => {
-    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-    const open = kb > 80;
-    document.documentElement.style.setProperty("--kb", `${open ? kb : 0}px`);
-    document.body.classList.toggle("kb-open", open);
-    if (open) document.querySelector(".v-progres .chatpad") && document.activeElement?.matches("[data-draft]") && window.scrollTo(0, document.body.scrollHeight);
-  };
-  vv.addEventListener("resize", onKb);
-  vv.addEventListener("scroll", onKb);
+  const open = isField(target && target.nodeType ? target : document.activeElement);
+  const kb = open && vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty("--kb", `${kb}px`);
+  document.body.classList.toggle("kb-open", open);
 }
+document.addEventListener("focusin", (e) => {
+  onKb(e.target);
+  if (e.target.matches && e.target.matches("[data-draft]")) setTimeout(() => { onKb(); window.scrollTo(0, document.body.scrollHeight); }, 350);
+});
+document.addEventListener("focusout", () => setTimeout(() => onKb(), 50));
+if (window.visualViewport) { window.visualViewport.addEventListener("resize", () => onKb()); window.visualViewport.addEventListener("scroll", () => onKb()); }

@@ -129,6 +129,6 @@
 /* Clavier ouvert (--kb, mesuré dans main.js) : la zone de texte se pose juste au-dessus, la barre d'onglets se retire. */
 .kb-open .tabbar { display: none; }
 .kb-open .v-progres .composer { bottom: var(--kb, 0px); padding-bottom: 8px; }
-.kb-open .v-progres .chatpad { padding-bottom: calc(150px + var(--kb, 0px) - 72px); }
+.kb-open .v-progres .chatpad { padding-bottom: calc(110px + var(--kb, 0px)); }
 .kb-open .adj-layer { bottom: var(--kb, 0px); }
 .kb-open .adj-sheet { max-height: calc(100% - 12px); padding-bottom: 14px; }
