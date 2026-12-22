@@ -96,7 +96,7 @@
 .v-progres .prop .st { margin-top: 8px; font: 600 13px var(--sans); color: var(--ok); }
 .v-progres .prop .st.no { color: var(--muted); }
 .v-progres .typing { align-self: flex-start; padding: 10px 14px; border-radius: 18px; background: var(--card); color: var(--muted); font-size: 14px; }
-.v-progres .composer { position: fixed; left: 50%; transform: translateX(-50%); bottom: 72px; z-index: 19; width: 100%; max-width: 420px; padding: 8px 12px 8px; background: var(--bar); backdrop-filter: blur(8px); border-top: 1px solid var(--rule); }
+.v-progres .composer { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 19; width: 100%; max-width: 420px; padding: 8px 12px 8px; background: var(--bar); backdrop-filter: blur(8px); border-top: 1px solid var(--rule); }
 .v-progres .sugg { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
 .v-progres .sugg button { flex: none; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--rule); font: 600 12.5px var(--sans); }
 .v-progres .ctxchip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 10px; border-radius: 999px; background: var(--soft); font: 600 12px var(--sans); margin-bottom: 6px; }
@@ -105,7 +105,7 @@
 .v-progres .inrow input { height: 44px; padding: 0 14px; border-radius: 22px; background: var(--card); border: 1px solid var(--rule); outline: none; }
 .v-progres .inrow button { height: 44px; border-radius: 50%; background: var(--soft); font-size: 18px; }
 .v-progres .inrow .send { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-.v-progres .chatpad { padding-bottom: 150px; }
+.v-progres .chatpad { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 .v-progres .today { margin: 4px 18px 0; padding: 16px; border-radius: 20px; background: var(--card); }
 .v-progres .today p { font: 400 19px/1.35 var(--serif); margin-top: 4px; }
 .v-progres .today .why { margin-top: 10px; font: 600 13px var(--sans); color: var(--accent); }
