@@ -79,7 +79,7 @@ function exerciseLines(session, max = 8) {
     if (b.kind === "circuit") {
       const first = ex[b.items[0]];
       const [label, ...rest] = formatLabel(first, b.items.length).split(" · ");
-      lines.push(`<div class="li"><span>${esc(label)}</span><span class="p">${esc(rest.join(" · "))}</span></div>`);
+      lines.push(`<div class="li cx"><span>${esc(label)}</span><span class="p">${esc(rest.join(" · "))}</span></div>`);
       continue;
     }
     b.items.forEach((i, k) => lines.push(`<div class="li${b.kind === "superset" && k > 0 ? " ss" : ""}"><span>${esc(ex[i].name)}</span><span class="p">${esc(plannedText(ex[i]))}</span></div>`));

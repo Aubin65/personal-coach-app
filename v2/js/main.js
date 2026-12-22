@@ -125,9 +125,23 @@ if ("serviceWorker" in navigator && !mock) {
 // Clavier ouvert : la barre d'onglets se retire, la zone de texte se pose en bas
 // de la partie visible.
 const isField = (el) => el && el.matches && el.matches("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable]");
+// Défaut d'iOS 26 (app sur l'écran d'accueil) : une fois le clavier fermé, la page
+// ne reprend pas toute la hauteur et la barre d'onglets reste en l'air, au milieu
+// de l'écran. Parade connue : masquer puis réafficher la page, ce qui force iOS à
+// remesurer l'écran. On garde la position de défilement.
+let kbWasOpen = false;
+function remeasure() {
+  const y = window.scrollY;
+  document.body.style.display = "none";
+  void document.body.offsetHeight;
+  document.body.style.display = "";
+  window.scrollTo(0, y);
+}
 function onKb(target) {
   const vv = window.visualViewport;
   const open = isField(target && target.nodeType ? target : document.activeElement);
+  if (kbWasOpen && !open) setTimeout(remeasure, 300);
+  kbWasOpen = open;
   const kb = open && vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
   document.documentElement.style.setProperty("--kb", `${kb}px`);
   document.body.classList.toggle("kb-open", open);

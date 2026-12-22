@@ -142,12 +142,15 @@ export async function render(view, ctx, [kind, dateParam]) {
 const shortDay = (date) => { const d = longDate(date); return `${d[0].toUpperCase()}${d.slice(1, 3)}. ${ddmm(date)}`; };
 
 async function renderFin(view, ctx, date) {
-  const session = await ctx.session(date);
+  const fresh = ctx.justSaved && ctx.justSaved.date === date ? ctx.justSaved.session : null;
+  ctx.justSaved = null;
+  const session = fresh || await ctx.session(date);
   if (!session) { view.innerHTML = `<div class="error-box"><h2>Pas de séance ce jour-là</h2><button data-nav="aujourdhui">Retour</button></div>`; return; }
   const S = { rpe: session.session_rpe || null, gene: null, zone: [], intens: null, note: "", duration: session.session_duration_min || 60, done: false };
   const ex = session.exercises || [];
   const sets = ex.reduce((n, e) => n + (parseInt(e.executed && e.executed.sets, 10) || 0), 0);
   const planned = ex.reduce((n, e) => n + (parseInt(e.planned && e.planned.sets, 10) || 0), 0);
+  const nEx = ex.filter((e) => (e.executed && e.executed.sets) || e.block_result).length;
   const paint = () => {
     if (S.done) {
       view.innerHTML = `<div class="top"><div><div class="eyebrow">${shortDay(date)} · enregistrée</div><h1>Bien joué.</h1></div></div>
@@ -157,7 +160,7 @@ async function renderFin(view, ctx, date) {
     }
     view.innerHTML = `<div class="top"><div><div class="eyebrow">${shortDay(date)} · ${esc(session.name || "séance")}</div><h1>Séance terminée</h1></div></div>
       <div class="box" style="margin-top:6px"><div class="k">Bilan</div>
-        <div class="stats"><div><b class="num">${sets}/${planned || sets}</b><small>séries</small></div><div><b class="num">${S.duration}</b><small>minutes</small></div><div><b class="num">${ex.filter((e) => e.executed && e.executed.sets).length}</b><small>exercices</small></div></div></div>
+        <div class="stats"><div><b class="num">${sets}/${planned || sets}</b><small>séries</small></div><div><b class="num">${S.duration}</b><small>minutes</small></div><div><b class="num">${nEx}</b><small>exercice${nEx > 1 ? "s" : ""}</small></div></div></div>
       <div class="q"><b>Durée</b>${stepper(S, "duration", 5, "min", 5, 240)}</div>
       <div class="q"><b>Effort ressenti (RPE)</b>${scale(S, "rpe", 10, ["facile", "max"], RPE_WORDS)}</div>
       <div class="q"><b>Une gêne pendant la séance ?</b>${chips(S, "gene", ["Non", "Oui"])}</div>

@@ -2,7 +2,7 @@
 // for time, AMRAP, EMOM, circuit avec repos. Très gros chiffres, un gros bouton,
 // bips (pas de vibration sur iPhone), écran gardé allumé, état gardé dans le
 // téléphone : on peut fermer, verrouiller, revenir, le temps a continué.
-import { startChrono, pauseChrono, resumeChrono, chronoStatus, chronoElapsed, lapChrono, addRound, addRest, skipRest, chronoResult } from "../domain/chrono.js";
+import { startChrono, pauseChrono, resumeChrono, chronoStatus, chronoElapsed, lapChrono, addRound, addRest, skipRest, chronoResult, roundStart } from "../domain/chrono.js";
 import { esc } from "./common.js";
 
 const KEY = (k) => `cap_chrono_${k}`;
@@ -87,7 +87,7 @@ export function openChrono({ key, title, label, plan, stations = [], last = "", 
         ${pips(p.n, st.minute - 1, true)}${stationList(hi)}`;
     }
     if (st.phase === "repos") return `<div class="chr-big rest"><div class="t${st.restLeft <= 3 ? " warn" : ""}">${fmt(st.restLeft)}</div><div class="sub">Repos · tour <b>${st.round}</b>${p.rounds ? ` sur ${p.rounds}` : ""} ensuite</div></div>${pips(p.rounds, c.laps.length, false)}${stationList()}`;
-    return `<div class="chr-big"><div class="t">${fmt(st.el - (c.laps.at(-1) || 0))}</div><div class="sub">${st.phase === "pause" ? "En pause · " : ""}Tour <b>${st.round}</b>${p.rounds ? ` sur ${p.rounds}` : ""} · total ${fmt(st.el)}</div></div>
+    return `<div class="chr-big"><div class="t">${fmt(st.el - roundStart(c))}</div><div class="sub">${st.phase === "pause" ? "En pause · " : ""}Tour <b>${st.round}</b>${p.rounds ? ` sur ${p.rounds}` : ""} · total ${fmt(st.el)}</div></div>
       ${pips(p.rounds, c.laps.length, true)}${stationList()}${lapsHTML(chronoResult(c, now).laps)}`;
   }
 

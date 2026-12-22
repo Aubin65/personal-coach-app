@@ -28,6 +28,7 @@
 .v-today .li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 14.5px; }
 .v-today .li:first-of-type { margin-top: 10px; }
 .v-today .li .p { font: 500 13.5px var(--mono); white-space: nowrap; color: var(--muted); }
+.v-today .li.cx .p { min-width: 0; white-space: normal; text-align: right; }
 .v-today .li.star span:first-child::before { content: "★ "; color: var(--accent); }
 .v-today .cta { margin-top: 14px; height: 54px; width: 100%; border-radius: 16px; background: var(--accent); color: var(--on-accent); font: 700 16px var(--sans); }
 .v-today .ghost { margin-top: 8px; height: 46px; width: 100%; border-radius: 14px; border: 1px solid var(--rule); font: 600 14.5px var(--sans); }

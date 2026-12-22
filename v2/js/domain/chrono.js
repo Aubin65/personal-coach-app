@@ -39,10 +39,13 @@ export function lapChrono(c, now) {
   const el = rawEl(c, now);
   if (endAt(c, el) != null) return c;
   const laps = [...c.laps, el];
+  const work = [...(c.work || []), el - roundStart(c)];
   const last = c.plan.rounds && laps.length >= c.plan.rounds;
   const restEnd = c.plan.mode === "circuit" && c.plan.rest_s && !last ? el + c.plan.rest_s : null;
-  return { ...c, laps, restEnd };
+  return { ...c, laps, work, restEnd };
 }
+/** Début du tour en cours : fin réelle du repos (passé, rallongé) ou fin du tour d'avant. */
+export const roundStart = (c) => (c.restEnd != null ? c.restEnd : c.laps.at(-1) || 0);
 export const addRound = (c, now) => (endAt(c, rawEl(c, now)) != null ? c : { ...c, rounds: c.rounds + 1 });
 export const addRest = (c, s) => (c.restEnd == null ? c : { ...c, restEnd: c.restEnd + s });
 export const skipRest = (c, now) => ({ ...c, restEnd: rawEl(c, now) });
@@ -66,7 +69,8 @@ export function chronoStatus(c, now) {
 /** Résultat enregistré dans la séance : tours (m_tours), répétitions du tour entamé (m_stat), temps (m_time), temps par tour. */
 export function chronoResult(c, now) {
   const p = c.plan, el = Math.round(chronoElapsed(c, now));
-  const laps = c.laps.map((t, i) => Math.round(t - (c.laps[i - 1] || 0)));
+  // Temps de chaque tour sans le repos qui le précède (le temps total, lui, le compte).
+  const laps = (c.work || c.laps.map((t, i) => t - (c.laps[i - 1] || 0))).map((t) => Math.round(t));
   if (p.mode === "amrap") return { m_tours: c.rounds, ...(c.extra ? { m_stat: c.extra } : {}), m_time: el, laps: [] };
   if (p.mode === "emom") return { m_tours: Math.min(p.n, Math.floor(el / p.int_s)), m_time: el, laps: [] };
   return { m_tours: c.laps.length, m_time: el, laps };

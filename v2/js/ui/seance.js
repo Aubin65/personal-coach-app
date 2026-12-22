@@ -466,6 +466,7 @@ async function finish() {
   await flush();
   if (S.offline) { flash("Pas de réseau : la séance est gardée sur le téléphone. Réessaie dans un instant.", { warn: true }); return; }
   localStorage.removeItem(DRAFT(S.date));
+  S.ctx.justSaved = { date: S.date, session: sessionFromItems() };
   go(`saisie/fin/${S.date}`);
 }
 

@@ -2,7 +2,7 @@
 // avec leur propre repli hors ligne dans github-client.js).
 // Réseau d'abord : une mise à jour des fichiers est prise dès qu'on est en ligne,
 // sans avoir à changer de version ici ; le cache ne sert que hors ligne.
-const CACHE = "sillage-shell-v10";
+const CACHE = "sillage-shell-v11";
 const SHELL = [
   "./",
   "./index.html",
