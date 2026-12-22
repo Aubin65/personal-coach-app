@@ -52,6 +52,7 @@ async function render() {
   applyTheme(route.name);
   ctx.today = (mock && new URLSearchParams(location.search).get("today")) || todayISO();
   if (current && current.leave) current.leave();
+  document.body.classList.remove("chat-open");
   app.innerHTML = `<div class="phone v-${route.name === "aujourdhui" || route.name === "saisie" ? "today" : route.name === "coach" ? "progres" : route.name === "blocs" ? "progres v-blocs" : route.name}"><div class="loading">…</div></div>${tabbar(TAB_OF[route.name])}${mock ? '<span class="mock-flag">MOCK · rien n\'est écrit</span>' : ""}`;
   try {
     const mod = await SCREENS[route.name]();

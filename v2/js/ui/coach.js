@@ -75,6 +75,8 @@ function chat() {
 function paint() {
   const keep = document.activeElement && document.activeElement.matches("[data-draft]");
   S.view.innerHTML = S.mode === "chat" ? chat() : fil();
+  // Conversation : pas de barre d'onglets (comme une messagerie), la zone de texte se pose en bas.
+  document.body.classList.toggle("chat-open", S.mode === "chat");
   if (S.mode === "chat") {
     const input = S.view.querySelector("[data-draft]");
     if (keep) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }

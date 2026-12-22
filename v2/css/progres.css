@@ -132,3 +132,8 @@
 .kb-open .v-progres .chatpad { padding-bottom: calc(110px + var(--kb, 0px)); }
 .kb-open .adj-layer { bottom: var(--kb, 0px); }
 .kb-open .adj-sheet { max-height: calc(100% - 12px); padding-bottom: 14px; }
+/* Conversation avec le coach : la barre d'onglets se retire, la zone de texte prend le bas de l'écran. */
+.chat-open .tabbar { display: none; }
+.chat-open .v-progres .composer { bottom: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.chat-open .v-progres .chatpad { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+.chat-open.kb-open .v-progres .composer { bottom: var(--kb, 0px); padding-bottom: 8px; }
